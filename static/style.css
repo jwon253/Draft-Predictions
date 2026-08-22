@@ -62,12 +62,37 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .grid {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-direction: column;
+  gap: 6px;
   border: 2px solid #222;
   background: #111;
   padding: 8px;
-  max-width: 900px;
+  max-width: 960px;
+}
+
+.role-band {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #333;
+  padding-bottom: 6px;
+}
+.role-band:last-child { border-bottom: none; padding-bottom: 0; }
+
+.role-label {
+  width: 56px;
+  flex-shrink: 0;
+  color: #ccc;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+  text-align: right;
+}
+
+.role-grid {
+  display: grid;
+  grid-auto-rows: 48px;
+  gap: 3px;
 }
 
 .champ-btn {

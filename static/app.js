@@ -13,12 +13,22 @@ async function api(path, options) {
   return res.json();
 }
 
+const ROLE_LABELS = { top: "Top", jng: "Jungle", mid: "Mid", bot: "Bot", sup: "Support" };
+let ROLE_ORDER = [];
+let CHAMPION_ROLE = {};
+
 async function loadTeams() {
   const { teams } = await api("/api/teams");
   for (const sel of [blueTeamSel, redTeamSel]) {
     sel.innerHTML = teams.map(t => `<option value="${t}">${t}</option>`).join("");
   }
   if (teams.length > 1) redTeamSel.selectedIndex = 1;
+}
+
+async function loadChampionRoles() {
+  const data = await api("/api/champion_roles");
+  ROLE_ORDER = data.roles;
+  CHAMPION_ROLE = data.champion_role;
 }
 
 document.getElementById("startBtn").addEventListener("click", async () => {
@@ -88,16 +98,32 @@ function render(state) {
     ...((state.predictions.Blue && state.predictions.Blue.top) || []).map(p => p.champion),
     ...((state.predictions.Red && state.predictions.Red.top) || []).map(p => p.champion),
   ]);
+
   const gridEl = document.getElementById("grid");
   gridEl.innerHTML = "";
-  for (const champ of state.champion_universe) {
-    const btn = document.createElement("button");
-    btn.className = "champ-btn" + (usedSet.has(champ) ? " used" : "") + (topSet.has(champ) && !usedSet.has(champ) ? " candidate-top" : "");
-    btn.title = champ;
-    btn.innerHTML = `<img src="/static/icons/${encodeURIComponent(champ)}.png" alt="${champ}"><span class="name">${champ}</span>`;
-    btn.disabled = usedSet.has(champ) || !state.on_the_clock;
-    btn.addEventListener("click", () => pickChampion(champ));
-    gridEl.appendChild(btn);
+  for (const role of ROLE_ORDER) {
+    const champsInRole = state.champion_universe.filter(c => CHAMPION_ROLE[c] === role);
+    const columns = Math.ceil(champsInRole.length / 2); // forces exactly 2 rows per role band
+
+    const band = document.createElement("div");
+    band.className = "role-band";
+    const roleGrid = document.createElement("div");
+    roleGrid.className = "role-grid";
+    roleGrid.style.gridTemplateColumns = `repeat(${columns}, 48px)`;
+
+    for (const champ of champsInRole) {
+      const btn = document.createElement("button");
+      btn.className = "champ-btn" + (usedSet.has(champ) ? " used" : "") + (topSet.has(champ) && !usedSet.has(champ) ? " candidate-top" : "");
+      btn.title = champ;
+      btn.innerHTML = `<img src="/static/icons/${encodeURIComponent(champ)}.png" alt="${champ}"><span class="name">${champ}</span>`;
+      btn.disabled = usedSet.has(champ) || !state.on_the_clock;
+      btn.addEventListener("click", () => pickChampion(champ));
+      roleGrid.appendChild(btn);
+    }
+
+    band.innerHTML = `<div class="role-label">${ROLE_LABELS[role]}</div>`;
+    band.appendChild(roleGrid);
+    gridEl.appendChild(band);
   }
 
   const logEl = document.getElementById("log");
@@ -107,3 +133,4 @@ function render(state) {
 }
 
 loadTeams();
+loadChampionRoles();

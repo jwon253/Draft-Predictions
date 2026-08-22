@@ -52,6 +52,16 @@ MODELS = {
 
 SESSION = {"blue_team": None, "red_team": None, "first_pick": None, "actions": []}
 
+# One role per champion, for grouping the grid in the UI -- whichever role
+# it's actually been played in most in our own LCK data (already tracked in
+# champ_role for the role_fit feature), not a hand-typed list. Every
+# champion in champion_universe has been picked at least once, so this
+# always resolves to something real rather than needing a fallback.
+CHAMPION_ROLE = {}
+for _champion in STATE["champion_universe"]:
+    _scored = [(r, STATE["champ_role"].get((_champion, r), 0.0)) for r in ROLES]
+    CHAMPION_ROLE[_champion] = max(_scored, key=lambda t: t[1])[0]
+
 
 def other_side(side: str) -> str:
     return "Red" if side == "Blue" else "Blue"
@@ -168,6 +178,11 @@ class PickRequest(BaseModel):
 @app.get("/api/teams")
 def get_teams():
     return {"teams": STATE["teams"]}
+
+
+@app.get("/api/champion_roles")
+def get_champion_roles():
+    return {"roles": ROLES, "champion_role": CHAMPION_ROLE}
 
 
 @app.post("/api/draft/start")
