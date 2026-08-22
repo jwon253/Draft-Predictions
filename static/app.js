@@ -40,6 +40,11 @@ document.getElementById("undoBtn").addEventListener("click", async () => {
   render(await api("/api/draft/undo", { method: "POST" }));
 });
 
+document.getElementById("newDraftBtn").addEventListener("click", () => {
+  draftEl.classList.add("hidden");
+  setupEl.classList.remove("hidden");
+});
+
 async function pickChampion(champion) {
   try {
     render(await api("/api/draft/act", {
@@ -55,7 +60,12 @@ async function pickChampion(champion) {
 function renderPanel(el, side, teamName, prediction) {
   const label = prediction ? `${teamName} — next: ${prediction.action_type} (${prediction.phase})` : `${teamName} — done`;
   const boxes = (prediction ? prediction.top : []).map((p, i) =>
-    `<div class="pred-box"><span><span class="rank">${i + 1}.</span>${p.champion}</span><span class="score">${(p.score * 100).toFixed(1)}%</span></div>`
+    `<div class="pred-box">
+       <span class="rank">${i + 1}.</span>
+       <img class="pred-icon" src="/static/icons/${encodeURIComponent(p.champion)}.png" alt="">
+       <span class="pred-name">${p.champion}</span>
+       <span class="score">${(p.score * 100).toFixed(1)}%</span>
+     </div>`
   ).join("");
   el.innerHTML = `<div style="font-size:12px;font-weight:bold;margin-bottom:4px">${label}</div>${boxes}`;
 }
@@ -83,7 +93,8 @@ function render(state) {
   for (const champ of state.champion_universe) {
     const btn = document.createElement("button");
     btn.className = "champ-btn" + (usedSet.has(champ) ? " used" : "") + (topSet.has(champ) && !usedSet.has(champ) ? " candidate-top" : "");
-    btn.textContent = champ;
+    btn.title = champ;
+    btn.innerHTML = `<img src="/static/icons/${encodeURIComponent(champ)}.png" alt="${champ}"><span class="name">${champ}</span>`;
     btn.disabled = usedSet.has(champ) || !state.on_the_clock;
     btn.addEventListener("click", () => pickChampion(champ));
     gridEl.appendChild(btn);
