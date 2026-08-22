@@ -1,0 +1,98 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  padding: 16px;
+  background: #f0f0ec;
+  color: #111;
+}
+
+h1 { font-size: 18px; margin: 0 0 12px; }
+
+.panel { max-width: 900px; margin: 0 auto; }
+
+.setup-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.setup-row label { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
+
+button {
+  padding: 8px 14px;
+  border: 1px solid #333;
+  background: #cfe0f5;
+  cursor: pointer;
+  font-size: 13px;
+}
+button:hover { background: #b8d2ef; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+.hidden { display: none; }
+
+.layout {
+  display: grid;
+  grid-template-columns: 220px 1fr 220px;
+  gap: 12px;
+  align-items: start;
+}
+
+.side-panel { display: flex; flex-direction: column; gap: 6px; }
+
+.pred-box {
+  border: 1px solid #333;
+  background: #cfe0f5;
+  padding: 8px 10px;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+}
+.pred-box .rank { font-weight: bold; margin-right: 6px; }
+.pred-box .score { color: #555; font-variant-numeric: tabular-nums; }
+
+.center { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+
+.status { font-size: 14px; font-weight: bold; text-align: center; }
+
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border: 2px solid #222;
+  background: #111;
+  padding: 8px;
+  max-width: 640px;
+}
+
+.champ-btn {
+  padding: 4px 7px;
+  font-size: 11px;
+  border: 1px solid #444;
+  background: #eee;
+  cursor: pointer;
+}
+.champ-btn.used {
+  background: #333;
+  color: #666;
+  text-decoration: line-through;
+  cursor: default;
+}
+.champ-btn.candidate-top { background: #ffe08a; }
+
+.log {
+  max-width: 900px;
+  margin: 16px auto 0;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.log-entry {
+  border: 1px solid #999;
+  padding: 3px 6px;
+  background: #fff;
+}
+.log-entry.ban { background: #f8d0d0; }
+.log-entry.pick.Blue { background: #d0e4f8; }
+.log-entry.pick.Red { background: #f8d8d0; }
