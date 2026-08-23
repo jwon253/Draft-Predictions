@@ -38,6 +38,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   align-items: start;
 }
 
+.side-column { display: flex; flex-direction: column; gap: 10px; }
 .side-panel { display: flex; flex-direction: column; gap: 6px; }
 
 .pred-box {
@@ -122,6 +123,62 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 .champ-btn.used img { filter: grayscale(100%) brightness(0.4); }
 .champ-btn.candidate-top { border-color: #e0a500; }
+
+.team-board {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 2px solid #222;
+  background: #1a1a1a;
+}
+
+.team-board-heading {
+  color: #ccc;
+  font-size: 10px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.slot-group { display: flex; gap: 2px; }
+
+.slot {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.slot img { width: 100%; height: 100%; display: block; object-fit: cover; border: 2px solid #666; }
+.slot.empty {
+  border: 2px dashed #555;
+  background: #262626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.slot .slot-label {
+  font-size: 8px;
+  color: #999;
+}
+.slot.filled .slot-label {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  padding: 1px 0;
+  text-align: center;
+}
+.slot.active img,
+.slot.active.empty { border-color: #e0a500; box-shadow: 0 0 6px #e0a500; }
+.slot-arrow {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #e0a500;
+  font-size: 12px;
+  line-height: 1;
+}
 
 .log {
   max-width: 900px;

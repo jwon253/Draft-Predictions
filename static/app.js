@@ -80,6 +80,43 @@ function renderPanel(el, side, teamName, prediction) {
   el.innerHTML = `<div style="font-size:12px;font-weight:bold;margin-bottom:4px">${label}</div>${boxes}`;
 }
 
+function slotEl(side, type, slotNum, champion, onClock) {
+  const isActive = !!onClock && onClock.side === side && onClock.action_type === type && onClock.team_slot === slotNum;
+  const div = document.createElement("div");
+  div.className = "slot" + (champion ? " filled" : " empty") + (isActive ? " active" : "");
+  const label = (type === "ban" ? "B" : "P") + slotNum;
+  div.innerHTML = champion
+    ? `<img src="/static/icons/${encodeURIComponent(champion)}.png" alt="${champion}"><span class="slot-label">${label}</span>`
+    : `<span class="slot-label">${label}</span>`;
+  if (isActive) {
+    const arrow = document.createElement("div");
+    arrow.className = "slot-arrow";
+    arrow.textContent = "▼";
+    div.appendChild(arrow);
+  }
+  return div;
+}
+
+function renderTeamBoard(el, side, state) {
+  const bySlot = { ban: Array(5).fill(null), pick: Array(5).fill(null) };
+  for (const a of state.actions) {
+    if (a.side === side) bySlot[a.action_type][a.team_slot - 1] = a.champion;
+  }
+
+  el.innerHTML = "";
+  for (const type of ["ban", "pick"]) {
+    const heading = document.createElement("div");
+    heading.className = "team-board-heading";
+    heading.textContent = type === "ban" ? "Bans" : "Picks";
+    el.appendChild(heading);
+
+    const row = document.createElement("div");
+    row.className = "slot-group";
+    for (let i = 1; i <= 5; i++) row.appendChild(slotEl(side, type, i, bySlot[type][i - 1], state.on_the_clock));
+    el.appendChild(row);
+  }
+}
+
 function render(state) {
   renderPanel(document.getElementById("bluePanel"), "Blue", state.blue_team, state.predictions.Blue);
   renderPanel(document.getElementById("redPanel"), "Red", state.red_team, state.predictions.Red);
@@ -125,6 +162,9 @@ function render(state) {
     band.appendChild(roleGrid);
     gridEl.appendChild(band);
   }
+
+  renderTeamBoard(document.getElementById("blueBoard"), "Blue", state);
+  renderTeamBoard(document.getElementById("redBoard"), "Red", state);
 
   const logEl = document.getElementById("log");
   logEl.innerHTML = state.actions.map(a =>

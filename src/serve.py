@@ -148,10 +148,10 @@ def full_state():
     n_done = len(SESSION["actions"])
     on_the_clock = None
     if n_done < 20:
-        order, phase, role, action_type, _ = DRAFT_SCHEDULE[n_done]
+        order, phase, role, action_type, team_slot = DRAFT_SCHEDULE[n_done]
         leader_side = SESSION["first_pick"]
         side = leader_side if role == "leader" else other_side(leader_side)
-        on_the_clock = {"side": side, "phase": phase, "action_type": action_type}
+        on_the_clock = {"side": side, "phase": phase, "action_type": action_type, "team_slot": team_slot}
 
     return {
         "blue_team": SESSION["blue_team"], "red_team": SESSION["red_team"],
