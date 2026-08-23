@@ -67,7 +67,8 @@ async function pickChampion(champion) {
   }
 }
 
-function renderPanel(el, side, teamName, prediction) {
+function renderPanel(el, side, teamName, prediction, isOnClock) {
+  el.classList.toggle("on-clock", !!isOnClock);
   const label = prediction ? `${teamName} — next: ${prediction.action_type} (${prediction.phase})` : `${teamName} — done`;
   const boxes = (prediction ? prediction.top : []).map((p, i) =>
     `<div class="pred-box">
@@ -118,8 +119,9 @@ function renderTeamBoard(el, side, state) {
 }
 
 function render(state) {
-  renderPanel(document.getElementById("bluePanel"), "Blue", state.blue_team, state.predictions.Blue);
-  renderPanel(document.getElementById("redPanel"), "Red", state.red_team, state.predictions.Red);
+  const onClockSide = state.on_the_clock && state.on_the_clock.side;
+  renderPanel(document.getElementById("bluePanel"), "Blue", state.blue_team, state.predictions.Blue, onClockSide === "Blue");
+  renderPanel(document.getElementById("redPanel"), "Red", state.red_team, state.predictions.Red, onClockSide === "Red");
 
   const statusEl = document.getElementById("status");
   if (state.on_the_clock) {
