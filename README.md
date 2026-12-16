@@ -1,13 +1,15 @@
 # LCK Draft Predictor
 
-A local tool that predicts the next pick or ban in a League of Legends pro draft (LCK). You enter each ban and pick as it happens in a browser UI. For each team, it shows the six champions that team is most likely to pick or ban next.
+A web app that predicts the next pick or ban in a League of Legends pro draft (LCK). You enter each ban and pick as it happens. For each team, it shows the six champions that team is most likely to pick or ban next.
+
+The site is fully static and the predictions run in your browser, so it's hosted for free on GitHub Pages with no server behind it.
 
 Predictions come from LightGBM models trained on [Oracle's Elixir](https://oracleselixir.com/) match data. Recent games count more than older ones, and the models take into account each team's and player's history and the roles still open in the current draft.
 
 ## Requirements
 
 - Python 3.10+
-- The packages in `requirements.txt` (pandas, numpy, scikit-learn, lightgbm, pyarrow, joblib, fastapi, uvicorn)
+- The packages in `requirements.txt` (pandas, numpy, scikit-learn, lightgbm, pyarrow, joblib)
 
 ```bash
 python -m venv .venv
@@ -16,9 +18,21 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+Python is only needed to build the data and train the models. The website itself is plain HTML and JavaScript.
+
 ## Quick start
 
-Data and trained models are not in the repo (see `.gitignore`), so build them once before running the server. **Run every command from the repo root**, because all paths are relative to it.
+The exported model in `static/model/` is committed, so to just run the site:
+
+```bash
+python -m http.server 8000 -d static
+```
+
+Then open <http://localhost:8000/>. Opening `index.html` straight from disk won't work, because the browser blocks loading the model files from `file://` URLs.
+
+## Updating the model
+
+Raw data and the trained LightGBM models are not in the repo (see `.gitignore`). **Run every command from the repo root**, because all paths are relative to it.
 
 1. **Get the data.** Download the yearly match data CSVs from Oracle's Elixir, for example `2025_LoL_esports_match_data_from_OraclesElixir.csv`. Put them in `data/raw/`. Every `*.csv` in that folder is used.
 
@@ -34,11 +48,13 @@ Data and trained models are not in the repo (see `.gitignore`), so build them on
    ```
    This writes `models/ban1.txt`, `ban2.txt`, `pick1.txt`, `pick2.txt` and `models/state.joblib`.
 
-4. **Run the server.**
+4. **Export the model for the website.**
    ```bash
-   uvicorn serve:app --reload --app-dir src
+   python src/export_web_model.py
    ```
-   Then open <http://127.0.0.1:8000/>.
+   This writes `static/model/models.json` and `static/model/state.json`, which the site loads.
+
+5. **Commit and push** `static/model/`. GitHub Pages redeploys the site automatically (see [Hosting](#hosting)).
 
 Champion icons are already committed in `static/icons/`. When a new champion appears in the data, run `python src/fetch_champion_icons.py` to fetch the missing icons.
 
@@ -51,7 +67,7 @@ Champion icons are already committed in `static/icons/`. When a new champion app
 
 You don't need to enter the role of a pick. The tool assumes the champion plays whichever open role it has been played in most in LCK.
 
-The server keeps one draft in memory. It's a personal tool for following one draft at a time, not a multi-user service.
+Each draft lives in your own browser tab, so any number of people can use the site at once without affecting each other. Refreshing the page clears the draft.
 
 ## Project layout
 
@@ -63,8 +79,14 @@ src/
   pick_ban_model.py        Step 4: the real model, with feature code and a backtest
   train_final_models.py    Step 5: train on all games and save models and state
   fetch_champion_icons.py  Step 6a: download champion icons from Riot Data Dragon
-  serve.py                 Step 6: FastAPI server for the draft UI
-static/                    Front end (index.html, app.js, style.css, icons/)
+  export_web_model.py      Step 7: export models and state as JSON for the website
+static/                    The website (what GitHub Pages serves)
+  index.html, style.css
+  app.js                   UI: draft board, champion grid, prediction panels
+  predictor.js             Draft engine: turn order, features, model scoring
+  model/                   Exported models.json and state.json (committed)
+  icons/                   Champion icons
+.github/workflows/         GitHub Pages deploy
 data/raw/                  Oracle's Elixir CSVs (not committed)
 data/processed/            Built parquet dataset (not committed)
 models/                    Trained models and state (not committed)
@@ -83,7 +105,7 @@ Pro drafts follow a fixed order of 20 actions. The team with first pick (the "le
 | Ban phase 2 | 4 | other, leader, other, leader |
 | Pick phase 2 | 4 | other, leader, leader, other |
 
-Oracle's Elixir records each team's own `ban1`–`ban5` and `pick1`–`pick5` along with a `firstPick` flag. `build_action_dataset.py` combines the two to recover the actual order of all 20 actions. The server uses the same schedule (`DRAFT_SCHEDULE`) to work out whose turn it is.
+Oracle's Elixir records each team's own `ban1`–`ban5` and `pick1`–`pick5` along with a `firstPick` flag. `build_action_dataset.py` combines the two to recover the actual order of all 20 actions. The website uses the same schedule (`DRAFT_SCHEDULE` in `predictor.js`) to work out whose turn it is.
 
 ### Scoring candidates
 
@@ -106,15 +128,32 @@ There are four models: **ban phase 1, ban phase 2, pick phase 1 and pick phase 2
 - **Higher history never lowers a score.** All history and role-fit features have a monotone constraint, so more history or a better role fit can't make a champion less likely.
 - **Role fit instead of matchup stats.** Role fit is used instead of champion-vs-champion stats, which would be too sparse with only LCK data.
 
-### Backtesting vs. live serving
+### Backtesting vs. the live site
 
 - **Backtesting:** `baseline_model.py` and `pick_ban_model.py` train on the oldest 80% of games and score the newest 20%. They report top-1, top-3 and top-5 accuracy. Run them to check whether a change helps:
   ```bash
   python src/baseline_model.py
   python src/pick_ban_model.py
   ```
-- **Live serving:** `train_final_models.py` trains on every game. It also saves a snapshot of the current stats with each team's latest roster.
+- **Live site:** `train_final_models.py` trains on every game. It also saves a snapshot of the current stats with each team's latest roster. `export_web_model.py` then converts both to JSON for the website.
 - **Data gets stale.** The snapshot is decayed forward from the last game in the data to the day you train, so old data counts for less. **Retrain after adding new data.**
+
+### Predictions in the browser
+
+The trained models are LightGBM decision trees. `export_web_model.py` writes each tree's splits and leaf values to JSON. `predictor.js` then scores a candidate the same way LightGBM does: it walks each tree to a leaf, adds up the leaf values and applies a sigmoid.
+
+`predictor.js` repeats some of the Python code, so if you change either side, change the other to match:
+
+- the feature calculations (`candidate_features` and `role_fit` in `pick_ban_model.py`)
+- the draft order (`DRAFT_SCHEDULE` in `build_action_dataset.py`)
+
+When the browser version was written, its predictions were checked against the original Python server over 12 real LCK drafts. The rankings were identical and the scores matched to within floating-point rounding.
+
+## Hosting
+
+The site is deployed to GitHub Pages by [`.github/workflows/pages.yml`](.github/workflows/pages.yml). Every push to `main` publishes the `static/` folder. There's no build step, because the exported model is committed.
+
+One-time setup: in the GitHub repo, go to **Settings → Pages** and set **Source** to **GitHub Actions**. The site will then be at `https://<username>.github.io/<repo-name>/`.
 
 ## Data and credits
 

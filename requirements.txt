@@ -4,5 +4,3 @@ scikit-learn
 lightgbm
 pyarrow
 joblib
-fastapi
-uvicorn

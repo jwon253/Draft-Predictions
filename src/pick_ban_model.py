@@ -86,8 +86,9 @@ from baseline_model import Scoreboard, time_split
 DATA_PATH = Path("data/processed/lck_draft_actions.parquet")
 HALFLIFE_DAYS = 45
 # side/team_role are plain 0/1 floats, not pandas "category" dtype: models get
-# saved to disk and reloaded in a separate server process (src/serve.py), and a
-# category's internal code mapping isn't guaranteed to survive that trip, while
+# saved to disk and reloaded elsewhere (exported to JSON for the browser by
+# src/export_web_model.py), and a category's internal code mapping isn't
+# guaranteed to survive that trip, while
 # a 0/1 float always means the same thing. `phase` is dropped entirely -- once
 # ban/pick are each split into phase-specific sub-models (see run_phase_split)
 # it's constant within any single model, so it's dead weight, not a feature.
@@ -212,9 +213,9 @@ def candidate_features(candidate: str, teamname: str, opponent: str,
                         own_open: set, opp_open: set,
                         global_pick: dict, global_ban: dict, team_pick: dict, team_ban: dict,
                         player_pick: dict, champ_role: dict) -> dict:
-    """The numeric features for one (action, candidate) pair. Shared between
-    bulk historical training (build_candidate_rows) and live single-action
-    serving (src/serve.py) so the two can never quietly drift apart."""
+    """The numeric features for one (action, candidate) pair, used by
+    build_candidate_rows for both training and backtesting. The browser
+    version re-implements this in static/predictor.js: change both together."""
     return {
         "global_pick_w": global_pick.get(candidate, 0.0),
         "global_ban_w": global_ban.get(candidate, 0.0),

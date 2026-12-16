@@ -206,3 +206,5 @@ button:disabled { opacity: 0.5; cursor: default; }
 .log-entry.ban { background: #f8d0d0; }
 .log-entry.pick.Blue { background: #d0e4f8; }
 .log-entry.pick.Red { background: #f8d8d0; }
+
+.data-info { font-size: 12px; color: #555; margin: 10px 0 0; }

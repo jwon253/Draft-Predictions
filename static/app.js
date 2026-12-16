@@ -4,50 +4,50 @@ const blueTeamSel = document.getElementById("blueTeam");
 const redTeamSel = document.getElementById("redTeam");
 const firstPickSel = document.getElementById("firstPick");
 
-async function api(path, options) {
-  const res = await fetch(path, options);
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || res.statusText);
-  }
-  return res.json();
-}
+const dataInfoEl = document.getElementById("dataInfo");
+const startBtn = document.getElementById("startBtn");
+
+// All prediction work happens in the browser (predictor.js) -- there's no
+// server, so each visitor's draft lives only in their own tab.
+let predictor = null;
 
 const ROLE_LABELS = { top: "Top", jng: "Jungle", mid: "Mid", bot: "Bot", sup: "Support" };
 let ROLE_ORDER = [];
 let CHAMPION_ROLE = {};
 
-async function loadTeams() {
-  const { teams } = await api("/api/teams");
+async function init() {
+  startBtn.disabled = true;
+  dataInfoEl.textContent = "Loading model…";
+  try {
+    predictor = await loadDraftPredictor("model/");
+  } catch (e) {
+    dataInfoEl.textContent = `Couldn't load the model: ${e.message}`;
+    return;
+  }
+
+  const teams = predictor.teams;
   for (const sel of [blueTeamSel, redTeamSel]) {
     sel.innerHTML = teams.map(t => `<option value="${t}">${t}</option>`).join("");
   }
   if (teams.length > 1) redTeamSel.selectedIndex = 1;
+
+  ROLE_ORDER = predictor.roles;
+  CHAMPION_ROLE = predictor.championRole;
+
+  const { last_game_date, as_of } = predictor.S;
+  dataInfoEl.textContent = `Trained on LCK games up to ${last_game_date} (model built ${as_of}).`;
+  startBtn.disabled = false;
 }
 
-async function loadChampionRoles() {
-  const data = await api("/api/champion_roles");
-  ROLE_ORDER = data.roles;
-  CHAMPION_ROLE = data.champion_role;
-}
-
-document.getElementById("startBtn").addEventListener("click", async () => {
-  const state = await api("/api/draft/start", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      blue_team: blueTeamSel.value,
-      red_team: redTeamSel.value,
-      first_pick: firstPickSel.value,
-    }),
-  });
+startBtn.addEventListener("click", () => {
+  const state = predictor.start(blueTeamSel.value, redTeamSel.value, firstPickSel.value);
   setupEl.classList.add("hidden");
   draftEl.classList.remove("hidden");
   render(state);
 });
 
-document.getElementById("undoBtn").addEventListener("click", async () => {
-  render(await api("/api/draft/undo", { method: "POST" }));
+document.getElementById("undoBtn").addEventListener("click", () => {
+  render(predictor.undo());
 });
 
 document.getElementById("newDraftBtn").addEventListener("click", () => {
@@ -55,13 +55,9 @@ document.getElementById("newDraftBtn").addEventListener("click", () => {
   setupEl.classList.remove("hidden");
 });
 
-async function pickChampion(champion) {
+function pickChampion(champion) {
   try {
-    render(await api("/api/draft/act", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ champion }),
-    }));
+    render(predictor.act(champion));
   } catch (e) {
     alert(e.message);
   }
@@ -73,7 +69,7 @@ function renderPanel(el, side, teamName, prediction, isOnClock) {
   const boxes = (prediction ? prediction.top : []).map((p, i) =>
     `<div class="pred-box">
        <span class="rank">${i + 1}.</span>
-       <img class="pred-icon" src="/static/icons/${encodeURIComponent(p.champion)}.png" alt="">
+       <img class="pred-icon" src="icons/${encodeURIComponent(p.champion)}.png" alt="">
        <span class="pred-name">${p.champion}</span>
        <span class="score">${(p.score * 100).toFixed(1)}%</span>
      </div>`
@@ -87,7 +83,7 @@ function slotEl(side, type, slotNum, champion, onClock) {
   div.className = "slot" + (champion ? " filled" : " empty") + (isActive ? " active" : "");
   const label = (type === "ban" ? "B" : "P") + slotNum;
   div.innerHTML = champion
-    ? `<img src="/static/icons/${encodeURIComponent(champion)}.png" alt="${champion}"><span class="slot-label">${label}</span>`
+    ? `<img src="icons/${encodeURIComponent(champion)}.png" alt="${champion}"><span class="slot-label">${label}</span>`
     : `<span class="slot-label">${label}</span>`;
   if (isActive) {
     const arrow = document.createElement("div");
@@ -154,7 +150,7 @@ function render(state) {
       const btn = document.createElement("button");
       btn.className = "champ-btn" + (usedSet.has(champ) ? " used" : "") + (topSet.has(champ) && !usedSet.has(champ) ? " candidate-top" : "");
       btn.title = champ;
-      btn.innerHTML = `<img src="/static/icons/${encodeURIComponent(champ)}.png" alt="${champ}"><span class="name">${champ}</span>`;
+      btn.innerHTML = `<img src="icons/${encodeURIComponent(champ)}.png" alt="${champ}"><span class="name">${champ}</span>`;
       btn.disabled = usedSet.has(champ) || !state.on_the_clock;
       btn.addEventListener("click", () => pickChampion(champ));
       roleGrid.appendChild(btn);
@@ -174,5 +170,4 @@ function render(state) {
   ).join("");
 }
 
-loadTeams();
-loadChampionRoles();
+init();
