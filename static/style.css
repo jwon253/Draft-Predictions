@@ -881,6 +881,11 @@ body.icons-hidden .log-entry.ban img[src^="icons/"] { filter: blur(var(--icon-bl
   .slot { width: var(--slot); height: var(--slot); }
   .slot .slot-label { font-size: 8px; }
   .slot.active .slot-label { font-size: 9px; }
+  /* small icons: no B1/P1 strip over filled slots (empty ones keep their
+     label), and a steady gold frame instead of the pulsing one */
+  .slot.filled .slot-label { display: none; }
+  .slot.active img,
+  .slot.active.empty { animation: none; box-shadow: 0 0 6px 2px #ffc21a; }
   .slot-arrow { top: -10px; font-size: 10px; }
 
   .preds { grid-template-rows: repeat(3, 24px); gap: 2px 4px; }
