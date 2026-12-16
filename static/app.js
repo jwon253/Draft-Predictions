@@ -124,8 +124,33 @@ function renderSetupSeries() {
     (last ? ` (last game: ${last.blue_team} vs ${last.red_team}).` : ".");
 }
 
-document.getElementById("clearSeriesBtn").addEventListener("click", () => {
-  if (!confirm("Clear the fearless series? All locked champions become available again.")) return;
+// Styled replacement for window.confirm (which the browser draws in its own
+// look). Resolves true when the user confirms; Esc or Cancel resolve false.
+const confirmEl = document.getElementById("confirmDialog");
+function confirmDialog({ title, message, okLabel = "Clear", champions = [] }) {
+  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmMessage").textContent = message;
+  document.getElementById("confirmOk").textContent = okLabel;
+  const champsEl = document.getElementById("confirmChamps");
+  champsEl.innerHTML = champions.map(c => `<img src="${iconUrl(c)}" alt="${c}" title="${c}">`).join("");
+  champsEl.classList.toggle("hidden", champions.length === 0);
+  confirmEl.returnValue = "cancel";
+  confirmEl.showModal();
+  document.getElementById("confirmCancel").focus();
+  return new Promise(resolve => {
+    confirmEl.addEventListener("close", () => resolve(confirmEl.returnValue === "ok"), { once: true });
+  });
+}
+// clicking the dimmed backdrop cancels
+confirmEl.addEventListener("click", e => { if (e.target === confirmEl) confirmEl.close("cancel"); });
+
+document.getElementById("clearSeriesBtn").addEventListener("click", async () => {
+  if (!await confirmDialog({
+    title: "Clear the fearless series?",
+    message: "All locked champions become available again and the series goes back to game 1.",
+    okLabel: "Clear series",
+    champions: lockedChampions(),
+  })) return;
   series = { gameNumber: 1, games: [], manual: [] };
   saveSeries();
   renderSetupSeries();
@@ -161,6 +186,7 @@ function renderSeries(state) {
   // Each block knows how to remove itself, for "Clear G#" on the latest one.
   const blocks = series.games.map(g => ({
     number: g.number,
+    champions: [...g.picks.Blue, ...g.picks.Red],
     clear: () => { series.games = series.games.filter(x => x !== g); },
     html: block(`G${g.number}`, `Game ${g.number}: ${g.blue_team} (Blue) vs ${g.red_team} (Red)`,
                 [["Blue", g.picks.Blue], ["Red", g.picks.Red]]),
@@ -175,6 +201,7 @@ function renderSeries(state) {
     const number = unsaved[k / PER_GAME];
     blocks.push({
       number: number || MAX_GAME,
+      champions: chunk,
       clear: () => { series.manual = series.manual.filter(c => !chunk.includes(c)); },
       html: block(number ? `G${number}` : "+", `${number ? `Game ${number}: ` : ""}locked by hand`,
                   [["", chunk.slice(0, 5)], ["", chunk.slice(5)]].filter(([, champs]) => champs.length)),
@@ -194,7 +221,7 @@ function renderSeries(state) {
   el.classList.toggle("editing", editingLocks);
   el.innerHTML = `
     <div class="series-header">
-      <span class="series-title">Fearless</span>
+      <span class="series-title">Fearless${editingLocks ? '<span class="editing-tag">Editing locks</span>' : ""}</span>
       <span class="game-stepper">
         <button id="gameDownBtn" class="small" title="Earlier game"
           ${series.gameNumber <= minGameNumber() ? "disabled" : ""}>−</button>
@@ -216,8 +243,13 @@ function renderSeries(state) {
   });
   // The game counter stays put, so the cleared game's 10 can be re-locked
   // by hand; use − afterwards if that game shouldn't count any more.
-  if (latest) document.getElementById("clearLatestBtn").addEventListener("click", () => {
-    if (!confirm(`Clear game ${latest.number}'s fearless locks? Those champions become available again.`)) return;
+  if (latest) document.getElementById("clearLatestBtn").addEventListener("click", async () => {
+    if (!await confirmDialog({
+      title: `Clear game ${latest.number}?`,
+      message: `These champions from game ${latest.number} become available again.`,
+      okLabel: `Clear G${latest.number}`,
+      champions: latest.champions,
+    })) return;
     latest.clear();
     seriesNotice = "";
     saveSeries();
@@ -225,8 +257,13 @@ function renderSeries(state) {
   });
   // Full reset, same as "Clear series" on the setup screen.
   const clearAllBtn = document.getElementById("clearAllBtn");
-  if (clearAllBtn) clearAllBtn.addEventListener("click", () => {
-    if (!confirm("Clear all fearless locks and go back to game 1?")) return;
+  if (clearAllBtn) clearAllBtn.addEventListener("click", async () => {
+    if (!await confirmDialog({
+      title: "Clear all fearless locks?",
+      message: "Every locked champion becomes available again and the counter goes back to game 1.",
+      okLabel: "Clear all",
+      champions: lockedChampions(),
+    })) return;
     series = { gameNumber: 1, games: [], manual: [] };
     seriesNotice = "";
     saveSeries();
@@ -275,6 +312,12 @@ const TEAM_BADGES = {
 
 // Teams whose logo file turned out to be missing, so it's only asked for once.
 const missingLogos = new Set();
+// ...and ones already loaded, so redraws show the logo at once (no badge flash).
+const loadedLogos = new Set();
+function logoLoaded(img) {
+  loadedLogos.add(img.dataset.team);
+  img.parentNode.classList.add("has-logo");
+}
 function logoFailed(img) {
   missingLogos.add(img.dataset.team);
   img.remove();
@@ -285,8 +328,8 @@ function teamBadge(team) {
     [team.split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase(), "#666"];
   const img = missingLogos.has(team) ? "" :
     `<img src="teams/${encodeURIComponent(team)}.webp" alt="" data-team="${team}"
-      onload="this.parentNode.classList.add('has-logo')" onerror="logoFailed(this)">`;
-  return `<span class="team-logo" style="--team-color:${color}"><span class="team-abbr">${abbr}</span>${img}</span>`;
+      onload="logoLoaded(this)" onerror="logoFailed(this)">`;
+  return `<span class="team-logo${loadedLogos.has(team) ? " has-logo" : ""}" style="--team-color:${color}"><span class="team-abbr">${abbr}</span>${img}</span>`;
 }
 
 function makeTeamPicker(sel) {
@@ -501,7 +544,7 @@ function renderTeam(el, side, state) {
     : `<div class="preds-done">No actions left</div>`;
 
   el.innerHTML = `
-    <div class="team-header"><span class="team-name">${teamName} (${side})</span><span class="team-next">${next}</span></div>
+    <div class="team-header"><span class="team-name">${teamBadge(teamName)}<span class="team-name-text">${teamName} (${side})</span></span><span class="team-next">${next}</span></div>
     <div class="team-body">
       <div class="board">
         <div class="board-heading">Bans</div>${group("ban")}

@@ -49,6 +49,19 @@
     <div id="log" class="log"></div>
   </div>
 
+  <!-- In-app confirm, styled like the board (see confirmDialog in app.js) -->
+  <dialog id="confirmDialog" class="confirm-dialog">
+    <form method="dialog">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmMessage"></p>
+      <div id="confirmChamps" class="confirm-champs"></div>
+      <div class="confirm-actions">
+        <button value="cancel" id="confirmCancel">Cancel</button>
+        <button value="ok" id="confirmOk" class="danger-solid">Clear</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="predictor.js"></script>
   <script src="app.js"></script>
 </body>

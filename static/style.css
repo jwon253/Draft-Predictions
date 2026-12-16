@@ -262,7 +262,12 @@ button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
   font-size: 12px;
   white-space: nowrap;
 }
-.team-name { font-weight: bold; overflow: hidden; text-overflow: ellipsis; }
+.team-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: bold; }
+.team-name-text { overflow: hidden; text-overflow: ellipsis; }
+/* team logo beside the name; the negative margin keeps the header height */
+.team-header .team-logo { width: 20px; height: 20px; margin: -3px 0; border-radius: 3px; }
+.team-header .team-logo .team-abbr { font-size: 8px; }
+.team-header .team-logo img { inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); }
 .team-next { color: #555; }
 
 /* Bans row above picks row, B1-B5 / P1-P5, like a pro broadcast overlay */
@@ -372,6 +377,7 @@ button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
   .team-body { flex-direction: row; align-items: stretch; }
   .team.Red .team-body,
   .team.Red .team-header { flex-direction: row-reverse; }
+  .team.Red .team-name { flex-direction: row-reverse; } /* logo on the outer edge */
   .board { flex: none; }
   .preds {
     flex: 1;
@@ -401,7 +407,31 @@ button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
   flex-direction: column;
   gap: 3px;
 }
-.series.editing { border-color: #c0392b; }
+/* While editing locks: a red outline with a slow glow around the whole
+   fearless bar, plus an "Editing locks" tag, so it's clear clicks in the
+   grid now lock champions instead of drafting them. */
+.series.editing {
+  border-color: #e74c3c;
+  outline: 3px solid #e74c3c;
+  outline-offset: 2px;
+  animation: edit-glow 1.6s ease-in-out infinite;
+}
+@keyframes edit-glow {
+  0%, 100% { box-shadow: 0 0 6px 1px rgba(231, 76, 60, 0.45); }
+  50% { box-shadow: 0 0 16px 5px rgba(231, 76, 60, 0.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .series.editing { animation: none; box-shadow: 0 0 10px 3px rgba(231, 76, 60, 0.55); }
+}
+.editing-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: #e74c3c;
+  color: #fff;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
 .series-header {
   display: flex;
   align-items: center;
@@ -409,7 +439,7 @@ button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
   font-size: 11px;
   height: 22px;
 }
-.series-title { font-weight: bold; text-transform: uppercase; font-size: 10px; color: #e57366; }
+.series-title { white-space: nowrap; font-weight: bold; text-transform: uppercase; font-size: 10px; color: #e57366; }
 .series-count { color: #ddd; white-space: nowrap; }
 .series-count.full { color: #e57366; }
 .series-hint { flex: 1; color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -539,7 +569,7 @@ button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
 .grid.turn-Blue { border-color: #2f6fd0; }
 .grid.turn-Red { border-color: #c9432f; }
 .grid.editing .champ-btn:not(:disabled) { cursor: crosshair; }
-.grid.editing { border-color: #c0392b; }
+.grid.editing { border-color: #e74c3c; outline: 2px dashed #e74c3c; outline-offset: 2px; }
 /* predicted by blue / red / both (two-tone: blue top-left, red bottom-right) */
 .champ-btn.top-blue { border-color: #4a90ff; box-shadow: 0 0 0 1px #4a90ff; }
 .champ-btn.top-red { border-color: #ff5a40; box-shadow: 0 0 0 1px #ff5a40; }
@@ -598,3 +628,40 @@ button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
 .log-entry.Blue .log-tag { background: #2f6fd0; }
 .log-entry.Red .log-tag { background: #c9432f; }
 .log-entry.ban .log-tag { background: #444; color: #ccc; }
+
+/* ---- Confirm dialog (replaces the browser's confirm box) ---- */
+
+.confirm-dialog {
+  width: min(380px, calc(100vw - 24px));
+  padding: 0;
+  border: 2px solid #3a3a3a;
+  border-top: 4px solid #c0392b;
+  border-radius: 6px;
+  background: #1a1a1a;
+  color: #ddd;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+}
+.confirm-dialog::backdrop { background: rgba(10, 10, 10, 0.6); }
+.confirm-dialog[open] { animation: confirm-in 0.12s ease-out; }
+@keyframes confirm-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .confirm-dialog[open] { animation: none; } }
+.confirm-dialog form { padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+.confirm-dialog h2 { margin: 0; font-size: 15px; color: #fff; }
+.confirm-dialog p { margin: 0; font-size: 13px; color: #aaa; line-height: 1.4; }
+.confirm-champs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px;
+  background: #111;
+  border: 1px solid #2a2a2a;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.confirm-champs img { width: 28px; height: 28px; display: block; object-fit: cover; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+button.danger-solid { background: #c0392b; border-color: #c0392b; color: #fff; }
+button.danger-solid:hover:not(:disabled) { background: #d9493a; border-color: #d9493a; color: #fff; }
