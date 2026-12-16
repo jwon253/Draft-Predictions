@@ -79,7 +79,28 @@ button.small { padding: 1px 8px; font-size: 11px; }
   gap: 6px;
   flex-wrap: wrap;
 }
-.status { flex: 1; min-width: 180px; font-size: 13px; font-weight: bold; }
+.status {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: bold;
+}
+/* whose turn, in that side's color, so it reads at a glance */
+.turn-pill {
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: #ddd;
+  color: #222;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status.turn-Blue .turn-pill { background: #2f6fd0; color: #fff; }
+.status.turn-Red .turn-pill { background: #c9432f; color: #fff; }
+.turn-count { color: #555; font-weight: normal; white-space: nowrap; }
 #search {
   width: 130px;
   padding: 4px 6px;
@@ -92,7 +113,8 @@ button.small { padding: 1px 8px; font-size: 11px; }
 .teams {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 10px;
+  padding: 4px;
 }
 
 .team {
@@ -107,10 +129,23 @@ button.small { padding: 1px 8px; font-size: 11px; }
   container-type: inline-size; /* lets .team-body switch layout on the box's own width */
 }
 .team-body { display: flex; flex-direction: column; gap: 5px; }
-.team.Blue { border-top-color: #3b7dd8; }
-.team.Red { border-top-color: #d8503b; }
-/* same gold as the active slot: one "this is live right now" color */
-.team.on-clock { border-color: #e0a500; box-shadow: 0 0 0 1px #e0a500; }
+/* the whole box is outlined in its side's color */
+.team.Blue { border-color: #3b7dd8; }
+.team.Red { border-color: #d8503b; }
+/* whose turn: a gold ring outside the side color (same gold as the active
+   slot, one "this is live right now" color), so both stay visible */
+.team.on-clock { outline: 3px solid #e0a500; outline-offset: 1px; }
+/* the waiting team fades back so the team on the clock stands out */
+.teams.live .team:not(.on-clock) { opacity: 0.65; }
+/* the team on the clock gets a header bar in its side's color */
+.team.on-clock .team-header {
+  margin: -4px -6px 0;
+  padding: 2px 6px;
+  color: #fff;
+}
+.team.Blue.on-clock .team-header { background: #2f6fd0; }
+.team.Red.on-clock .team-header { background: #c9432f; }
+.team.on-clock .team-next { color: #fff; font-weight: bold; }
 
 .team-header {
   display: flex;
@@ -162,16 +197,30 @@ button.small { padding: 1px 8px; font-size: 11px; }
   padding: 1px 0;
   text-align: center;
 }
+/* the slot being filled: solid gold frame, gold-tinted fill, pulsing glow */
 .slot.active img,
-.slot.active.empty { border-color: #e0a500; box-shadow: 0 0 6px #e0a500; }
+.slot.active.empty {
+  border: 3px solid #ffc21a;
+  animation: slot-pulse 1.2s ease-in-out infinite;
+}
+.slot.active.empty { background: #4a3a10; }
+.slot.active .slot-label { color: #ffd257; font-weight: bold; font-size: 11px; }
+@keyframes slot-pulse {
+  0%, 100% { box-shadow: 0 0 4px 1px #ffc21a; }
+  50% { box-shadow: 0 0 12px 4px #ffc21a; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot.active img, .slot.active.empty { animation: none; box-shadow: 0 0 8px 3px #ffc21a; }
+}
 .slot-arrow {
   position: absolute;
-  top: -13px;
+  top: -15px;
   left: 50%;
   transform: translateX(-50%);
-  color: #e0a500;
-  font-size: 12px;
+  color: #ffc21a;
+  font-size: 15px;
   line-height: 1;
+  text-shadow: 0 0 4px #000;
 }
 
 .preds {
@@ -193,6 +242,7 @@ button.small { padding: 1px 8px; font-size: 11px; }
   padding: 0 4px 0 2px;
   min-width: 0;
 }
+.team.Red .pred { background: #f8e4e1; }
 .pred .rank { font-weight: bold; width: 10px; text-align: right; font-size: 11px; }
 .pred img { width: 20px; height: 20px; object-fit: cover; flex-shrink: 0; }
 .pred .pred-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -346,9 +396,18 @@ button.small { padding: 1px 8px; font-size: 11px; }
   background: linear-gradient(to top right, transparent 46%, #c0392b 46%, #c0392b 54%, transparent 54%);
   pointer-events: none;
 }
+/* the pool is framed in the color of the side choosing from it */
+.grid.turn-Blue { border-color: #2f6fd0; }
+.grid.turn-Red { border-color: #c9432f; }
 .grid.editing .champ-btn:not(:disabled) { cursor: crosshair; }
 .grid.editing { border-color: #c0392b; }
-.champ-btn.candidate-top { border-color: #e0a500; }
+/* predicted by blue / red / both (two-tone: blue top-left, red bottom-right) */
+.champ-btn.top-blue { border-color: #4a90ff; box-shadow: 0 0 0 1px #4a90ff; }
+.champ-btn.top-red { border-color: #ff5a40; box-shadow: 0 0 0 1px #ff5a40; }
+.champ-btn.top-blue.top-red {
+  border-color: #4a90ff #ff5a40 #ff5a40 #4a90ff;
+  box-shadow: -1px -1px 0 0 #4a90ff, 1px 1px 0 0 #ff5a40;
+}
 .champ-btn.dim { opacity: 0.15; }
 .champ-btn.match { border-color: #fff; }
 
@@ -365,11 +424,38 @@ button.small { padding: 1px 8px; font-size: 11px; }
   flex-wrap: wrap;
   font-size: 11px;
 }
+.log:empty { display: none; }
+/* dark tiles to match the board, edged in the side's color */
 .log-entry {
-  border: 1px solid #999;
-  padding: 2px 5px;
-  background: #fff;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 2px;
+  background: #1e1e1e;
+  color: #eee;
+  border-left: 3px solid #888;
+  white-space: nowrap;
 }
-.log-entry.ban { background: #f8d0d0; }
-.log-entry.pick.Blue { background: #d0e4f8; }
-.log-entry.pick.Red { background: #f8d8d0; }
+.log-entry.Blue { border-left-color: #4a90ff; }
+.log-entry.Red { border-left-color: #ff5a40; }
+.log-order {
+  min-width: 16px;
+  text-align: center;
+  color: #888;
+  font-weight: bold;
+}
+.log-entry img { width: 20px; height: 20px; display: block; object-fit: cover; }
+.log-entry.ban img { filter: grayscale(1) brightness(0.7); }
+.log-entry.ban .log-champ { color: #aaa; text-decoration: line-through; text-decoration-color: #c0392b; }
+.log-champ { font-weight: bold; }
+.log-tag {
+  padding: 0 4px;
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: #fff;
+}
+.log-entry.Blue .log-tag { background: #2f6fd0; }
+.log-entry.Red .log-tag { background: #c9432f; }
+.log-entry.ban .log-tag { background: #444; color: #ccc; }

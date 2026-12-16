@@ -16,6 +16,19 @@ let lastState = null;
 const ROLE_LABELS = { top: "Top", jng: "Jng", mid: "Mid", bot: "Bot", sup: "Sup" };
 let ROLE_ORDER = [];
 let CHAMPION_ROLE = {};
+// Grid row overrides for champions whose most-played LCK role (what the grid
+// uses by default) is out of date with the current meta. Display only: the
+// models still use each champion's real role history.
+const ROLE_OVERRIDES = {
+  "Camille": "top",
+  "Sett": "top",
+  "Tryndamere": "top",
+  "Diana": "jng",
+  "Nidalee": "jng",
+  "Rek'Sai": "jng",
+  "Zilean": "sup",
+  "Zyra": "sup",
+};
 
 const iconUrl = champion => `icons/${encodeURIComponent(champion)}.png`;
 
@@ -236,7 +249,7 @@ async function init() {
   if (teams.length > 1) redTeamSel.selectedIndex = 1;
 
   ROLE_ORDER = predictor.roles;
-  CHAMPION_ROLE = predictor.championRole;
+  CHAMPION_ROLE = { ...predictor.championRole, ...ROLE_OVERRIDES };
 
   const { last_game_date, as_of } = predictor.S;
   dataInfoEl.textContent = `Trained on LCK games up to ${last_game_date} (model built ${as_of}).`;
@@ -343,7 +356,10 @@ function renderTeam(el, side, state) {
     bySlot[type].map((c, i) => slotHtml(side, type, i + 1, c, state.on_the_clock)).join("")
   }</div>`;
 
-  const next = prediction ? `next: ${prediction.action_type} (${prediction.phase})` : "done";
+  const oc = state.on_the_clock;
+  const next = oc && oc.side === side
+    ? `▶ ${oc.action_type} ${oc.action_type === "ban" ? "B" : "P"}${oc.team_slot}`
+    : prediction ? `next: ${prediction.action_type} (${prediction.phase})` : "done";
   const preds = prediction
     ? `<ol class="preds">${prediction.top.map((p, i) =>
         `<li class="pred" title="${p.champion}">
@@ -371,22 +387,31 @@ function render(state) {
   renderTeam(document.getElementById("redTeamBox"), "Red", state);
   renderSeries(state);
 
+  // Status pill and grid frame take the color of the side on the clock.
   const statusEl = document.getElementById("status");
-  if (state.on_the_clock) {
-    const { side, action_type } = state.on_the_clock;
-    const team = side === "Blue" ? state.blue_team : state.red_team;
-    statusEl.textContent = `${state.next_order}/20 · ${team} to ${action_type}`;
+  const turnSide = state.on_the_clock ? state.on_the_clock.side : null;
+  if (turnSide) {
+    const { action_type, team_slot } = state.on_the_clock;
+    const team = turnSide === "Blue" ? state.blue_team : state.red_team;
+    const slot = (action_type === "ban" ? "B" : "P") + team_slot;
+    statusEl.innerHTML = `<span class="turn-pill">${turnSide} · ${team} to ${action_type.toUpperCase()} ${slot}</span>` +
+      `<span class="turn-count">${state.next_order}/20</span>`;
   } else {
-    statusEl.textContent = "Draft complete";
+    statusEl.innerHTML = `<span class="turn-pill">Draft complete</span>`;
   }
+  for (const s of ["Blue", "Red"]) {
+    statusEl.classList.toggle(`turn-${s}`, turnSide === s);
+    document.getElementById("grid").classList.toggle(`turn-${s}`, turnSide === s);
+  }
+  document.querySelector(".teams").classList.toggle("live", !!turnSide);
   nextGameBtn.classList.toggle("hidden", !!state.on_the_clock || series.gameNumber >= MAX_GAME);
 
   const usedSet = new Set(state.used_champions);
   const lockedSet = new Set(state.locked_champions);
-  const topSet = new Set([
-    ...((state.predictions.Blue && state.predictions.Blue.top) || []).map(p => p.champion),
-    ...((state.predictions.Red && state.predictions.Red.top) || []).map(p => p.champion),
-  ]);
+  // Each team's top 6 gets outlined in its side's color in the grid.
+  const topOf = side => new Set(((state.predictions[side] && state.predictions[side].top) || []).map(p => p.champion));
+  const blueTop = topOf("Blue");
+  const redTop = topOf("Red");
 
   const gridEl = document.getElementById("grid");
   gridEl.classList.toggle("editing", editingLocks);
@@ -404,7 +429,8 @@ function render(state) {
       const locked = lockedSet.has(champ);
       const btn = document.createElement("button");
       btn.className = "champ-btn" + (used ? " used" : "") + (locked ? " locked" : "") +
-        (topSet.has(champ) && !used ? " candidate-top" : "");
+        (!used && blueTop.has(champ) ? " top-blue" : "") +
+        (!used && redTop.has(champ) ? " top-red" : "");
       btn.title = locked ? `${champ} (locked: picked earlier in the series)` : champ;
       btn.dataset.champion = champ;
       btn.innerHTML = `<img src="${iconUrl(champ)}" alt="${champ}"><span class="name">${champ}</span>`;
@@ -420,9 +446,19 @@ function render(state) {
   }
 
   const logEl = document.getElementById("log");
-  logEl.innerHTML = state.actions.map(a =>
-    `<div class="log-entry ${a.action_type} ${a.side}">${a.order}. ${a.side} ${a.action_type}: ${a.champion}${a.position ? " (" + a.position + ")" : ""}</div>`
-  ).join("");
+  // One tile per action: order, icon, name, then the slot (and role for picks),
+  // edged in the side's color; bans are greyed like on the board.
+  logEl.innerHTML = state.actions.map(a => {
+    const slot = (a.action_type === "ban" ? "B" : "P") + a.team_slot;
+    const tag = a.position ? `${slot} · ${a.position}` : slot;
+    const title = `${a.order}. ${a.side} ${a.action_type}: ${a.champion}${a.position ? " (" + a.position + ")" : ""}`;
+    return `<div class="log-entry ${a.action_type} ${a.side}" title="${title}">
+      <span class="log-order">${a.order}</span>
+      <img src="${iconUrl(a.champion)}" alt="">
+      <span class="log-champ">${a.champion}</span>
+      <span class="log-tag">${tag}</span>
+    </div>`;
+  }).join("");
 
   layoutSeries();
   applySearch();
