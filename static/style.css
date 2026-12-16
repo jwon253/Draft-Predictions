@@ -41,18 +41,33 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .data-info { font-size: 12px; color: #555; margin: 10px 0 0; }
 
+.series-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+button.small { padding: 1px 8px; font-size: 11px; }
+
 /* ---- Draft screen ------------------------------------------------------ */
 
 #draft {
   /* 17 icon columns + 2px gaps, plus the role labels, padding and a
      scrollbar's width. Height leaves room for the top bar, team boxes and
-     the bans/picks board. */
-  --cell: clamp(24px, min(calc((100vw - 120px) / 17 - 2px), calc((100vh - 272px) / 12 - 2px)), 52px);
+     the bans/picks board, and the fearless bar: --series-rows icon rows plus
+     --series-extra px, both set by JS from the number of earlier games. */
+  --cell: clamp(22px, min(calc((100vw - 120px) / 17 - 2px), calc((100vh - 272px - var(--series-extra, 36px)) / (12 + var(--series-rows, 0)) - 2px)), 52px);
   --grid-width: calc(17 * (var(--cell) + 2px) + 46px);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: var(--grid-width);
+  /* At least ~620px (or the whole window) even when small icons make the
+     grid narrower, so the team boxes and fearless bar don't wrap more just
+     because the grid shrank to fit the height. */
+  width: max(var(--grid-width), min(100%, 620px));
   max-width: 100%;
   margin: 0 auto;
 }
@@ -210,6 +225,53 @@ button:disabled { opacity: 0.5; cursor: default; }
   .preds-done { flex: 1; height: auto; }
 }
 
+/* ---- Fearless series bar ---- */
+/* Earlier games drawn like team boards (blue row above red row), four per
+   row so a whole best of 5 takes two icon rows. The bar is a size container
+   and the fearless icon size (--ficon) is whatever lets 4 games fit its
+   width, but never bigger than a grid icon. Per game: label 16 + gap 3 +
+   border/padding 5 + 5 icons + 4 x 1px gaps = 5 icons + 28px; plus 3 x 12px
+   between games = 20 icons + 148px. */
+
+.series {
+  container-type: inline-size;
+  border: 2px solid #222;
+  background: #1a1a1a;
+  color: #ccc;
+  padding: 3px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.series.editing { border-color: #c0392b; }
+.series-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  height: 22px;
+}
+.series-title { font-weight: bold; text-transform: uppercase; font-size: 10px; color: #e57366; }
+.series-count { color: #ddd; white-space: nowrap; }
+.series-count.full { color: #e57366; }
+.series-hint { flex: 1; color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.series-hint.notice { color: #f0b429; }
+.game-stepper { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.game-stepper button { padding: 0 6px; line-height: 16px; }
+.series-game-number { color: #fff; font-weight: bold; min-width: 44px; text-align: center; }
+.series-games {
+  --ficon: min(var(--cell), calc((100cqi - 150px) / 20));
+  display: grid;
+  gap: 4px 12px;
+}
+.series-game { display: flex; align-items: center; gap: 3px; }
+.series-label { font-size: 10px; font-weight: bold; width: 16px; text-align: right; color: #aaa; }
+.series-rows { display: flex; flex-direction: column; gap: 2px; }
+.series-picks { display: flex; gap: 1px; height: var(--ficon); border-left: 3px solid #666; padding-left: 2px; }
+.series-picks.Blue { border-left-color: #3b7dd8; }
+.series-picks.Red { border-left-color: #d8503b; }
+.series-picks img { width: var(--ficon); height: var(--ficon); display: block; object-fit: cover; }
+
 /* ---- Champion grid ---- */
 
 .grid {
@@ -224,6 +286,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .role-band {
   display: flex;
+  justify-content: center;
   align-items: center;
   gap: 4px;
   border-bottom: 1px solid #333;
@@ -274,6 +337,17 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 .champ-btn.used { cursor: default; }
 .champ-btn.used img { filter: grayscale(100%) brightness(0.4); }
+/* fearless-locked: dark like a used champion, plus a red slash */
+.champ-btn.locked img { filter: grayscale(100%) brightness(0.35); }
+.champ-btn.locked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top right, transparent 46%, #c0392b 46%, #c0392b 54%, transparent 54%);
+  pointer-events: none;
+}
+.grid.editing .champ-btn:not(:disabled) { cursor: crosshair; }
+.grid.editing { border-color: #c0392b; }
 .champ-btn.candidate-top { border-color: #e0a500; }
 .champ-btn.dim { opacity: 0.15; }
 .champ-btn.match { border-color: #fff; }

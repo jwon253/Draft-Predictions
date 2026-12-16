@@ -6,14 +6,218 @@ const firstPickSel = document.getElementById("firstPick");
 
 const dataInfoEl = document.getElementById("dataInfo");
 const startBtn = document.getElementById("startBtn");
+const nextGameBtn = document.getElementById("nextGameBtn");
 
 // All prediction work happens in the browser (predictor.js) -- there's no
 // server, so each visitor's draft lives only in their own tab.
 let predictor = null;
+let lastState = null;
 
 const ROLE_LABELS = { top: "Top", jng: "Jng", mid: "Mid", bot: "Bot", sup: "Sup" };
 let ROLE_ORDER = [];
 let CHAMPION_ROLE = {};
+
+const iconUrl = champion => `icons/${encodeURIComponent(champion)}.png`;
+
+// ---- Fearless series -------------------------------------------------------
+// In fearless draft, every champion picked in an earlier game of the series
+// is unavailable to both teams for the rest of it (bans don't carry over).
+// Finished games are saved with "Next game"; champions from games watched
+// elsewhere can be locked by hand with "Edit". Kept in localStorage so a
+// refresh between games doesn't lose the series.
+
+const SERIES_KEY = "lckDraftPredictor.series.v1";
+const MAX_GAME = 5; // best of 5
+const PER_GAME = 10; // each finished game locks its 10 picks
+let series = loadSeries();
+let editingLocks = false;
+let seriesNotice = ""; // one-off message shown in the bar, e.g. "limit reached"
+
+// series = {
+//   gameNumber: which game of the series is being drafted now (1-5),
+//   games:  finished games saved with "Next game", each with its number,
+//   manual: champions locked by hand, standing in for games not watched
+// }
+function loadSeries() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SERIES_KEY));
+    if (saved && Array.isArray(saved.games) && Array.isArray(saved.manual)) {
+      saved.games.forEach((g, i) => { if (!g.number) g.number = i + 1; });
+      if (!saved.gameNumber) {
+        saved.gameNumber = Math.min(MAX_GAME,
+          saved.games.length + Math.ceil(saved.manual.length / PER_GAME) + 1);
+      }
+      return saved;
+    }
+  } catch (e) { /* missing or unreadable: start fresh */ }
+  return { gameNumber: 1, games: [], manual: [] };
+}
+
+function saveSeries() {
+  try { localStorage.setItem(SERIES_KEY, JSON.stringify(series)); } catch (e) { /* storage blocked */ }
+}
+
+function lockedChampions() {
+  const all = new Set(series.manual);
+  for (const g of series.games) for (const c of [...g.picks.Blue, ...g.picks.Red]) all.add(c);
+  return [...all];
+}
+
+// Game N comes after N-1 finished games, so at most (N-1) x 10 champions.
+const lockLimit = () => (series.gameNumber - 1) * PER_GAME;
+
+// The counter can't go below the games already saved, or below what the
+// champions already locked need (unlock some first).
+const minGameNumber = () => Math.max(
+  series.games.length + 1,
+  Math.ceil(lockedChampions().length / PER_GAME) + 1,
+);
+
+function setGameNumber(n) {
+  series.gameNumber = Math.min(MAX_GAME, Math.max(minGameNumber(), n));
+  seriesNotice = "";
+  saveSeries();
+  render(lastState);
+}
+
+function toggleLock(champion) {
+  seriesNotice = "";
+  if (lockedChampions().includes(champion)) {
+    series.manual = series.manual.filter(c => c !== champion);
+    for (const g of series.games) {
+      g.picks.Blue = g.picks.Blue.filter(c => c !== champion);
+      g.picks.Red = g.picks.Red.filter(c => c !== champion);
+    }
+  } else if (lockedChampions().length >= lockLimit()) {
+    seriesNotice = series.gameNumber === 1
+      ? "Game 1 has no earlier games. Use + to set which game this is."
+      : `Game ${series.gameNumber} allows ${lockLimit()} locked. Unlock one first, or use + if this is a later game.`;
+    render(lastState);
+    return;
+  } else {
+    series.manual.push(champion);
+  }
+  saveSeries();
+  render(predictor.setLocked(lockedChampions()));
+}
+
+function renderSetupSeries() {
+  const infoEl = document.getElementById("seriesInfo");
+  const locked = lockedChampions().length;
+  infoEl.classList.toggle("hidden", locked === 0 && series.games.length === 0 && series.gameNumber === 1);
+  const last = series.games[series.games.length - 1];
+  document.getElementById("seriesInfoText").textContent =
+    `Fearless series: game ${series.gameNumber} next, ${locked} champions locked` +
+    (last ? ` (last game: ${last.blue_team} vs ${last.red_team}).` : ".");
+}
+
+document.getElementById("clearSeriesBtn").addEventListener("click", () => {
+  if (!confirm("Clear the fearless series? All locked champions become available again.")) return;
+  series = { gameNumber: 1, games: [], manual: [] };
+  saveSeries();
+  renderSetupSeries();
+});
+
+nextGameBtn.addEventListener("click", () => {
+  const picks = { Blue: [], Red: [] };
+  for (const a of [...lastState.actions].sort((x, y) => x.team_slot - y.team_slot)) {
+    if (a.action_type === "pick") picks[a.side].push(a.champion);
+  }
+  series.games.push({ number: series.gameNumber, blue_team: lastState.blue_team, red_team: lastState.red_team, picks });
+  series.gameNumber = Math.min(MAX_GAME, series.gameNumber + 1);
+  seriesNotice = "";
+  saveSeries();
+  showSetup();
+});
+
+// Each earlier game is drawn like a team board: blue's picks in a row of 5
+// above red's. layoutSeries() puts four games per row and tells the CSS how
+// much height the bar takes, so the grid shrinks just enough to fit.
+let seriesBlocks = 0;
+
+function renderSeries(state) {
+  const el = document.getElementById("series");
+  const icon = c => `<img src="${iconUrl(c)}" alt="${c}" title="${c}">`;
+  const block = (label, title, rows) => `
+    <div class="series-game" title="${title}">
+      <span class="series-label">${label}</span>
+      <div class="series-rows">${rows.map(([cls, champs]) =>
+        `<div class="series-picks ${cls}">${champs.map(icon).join("")}</div>`).join("")}</div>
+    </div>`;
+
+  const blocks = series.games.map(g => ({
+    number: g.number,
+    html: block(`G${g.number}`, `Game ${g.number}: ${g.blue_team} (Blue) vs ${g.red_team} (Red)`,
+                [["Blue", g.picks.Blue], ["Red", g.picks.Red]]),
+  }));
+  // Hand-locked champions fill the games that weren't saved, 10 per game:
+  // starting from game 3, the first 10 are game 1 and the next 10 game 2.
+  const savedNumbers = new Set(series.games.map(g => g.number));
+  const unsaved = [];
+  for (let n = 1; n < MAX_GAME; n++) if (!savedNumbers.has(n)) unsaved.push(n);
+  for (let k = 0; k < series.manual.length; k += PER_GAME) {
+    const chunk = series.manual.slice(k, k + PER_GAME);
+    const number = unsaved[k / PER_GAME];
+    blocks.push({
+      number: number || MAX_GAME,
+      html: block(number ? `G${number}` : "+", `${number ? `Game ${number}: ` : ""}locked by hand`,
+                  [["", chunk.slice(0, 5)], ["", chunk.slice(5)]].filter(([, champs]) => champs.length)),
+    });
+  }
+  blocks.sort((x, y) => x.number - y.number);
+
+  const lockedCount = lockedChampions().length;
+  const limit = lockLimit();
+  const hint = seriesNotice ||
+    (editingLocks
+      ? (limit ? `Click champions in the grid to lock or unlock them (${limit - lockedCount} left).`
+               : "Use + to set which game this is, then click champions to lock them.")
+      : (blocks.length ? "" : "Picks from finished games get locked here."));
+
+  el.classList.toggle("editing", editingLocks);
+  el.innerHTML = `
+    <div class="series-header">
+      <span class="series-title">Fearless</span>
+      <span class="game-stepper">
+        <button id="gameDownBtn" class="small" title="Earlier game"
+          ${series.gameNumber <= minGameNumber() ? "disabled" : ""}>−</button>
+        <span class="series-game-number">Game ${series.gameNumber}</span>
+        <button id="gameUpBtn" class="small" title="Later game"
+          ${series.gameNumber >= MAX_GAME ? "disabled" : ""}>+</button>
+      </span>
+      <span class="series-count ${lockedCount >= limit && limit ? "full" : ""}">${lockedCount}/${limit} locked</span>
+      <span class="series-hint ${seriesNotice ? "notice" : ""}" title="${hint}">${hint}</span>
+      <button id="editLocksBtn" class="small">${editingLocks ? "Done" : "Edit"}</button>
+    </div>
+    ${blocks.length ? `<div class="series-games">${blocks.map(b => b.html).join("")}</div>` : ""}`;
+  document.getElementById("editLocksBtn").addEventListener("click", () => {
+    editingLocks = !editingLocks;
+    seriesNotice = "";
+    render(lastState);
+  });
+  document.getElementById("gameDownBtn").addEventListener("click", () => setGameNumber(series.gameNumber - 1));
+  document.getElementById("gameUpBtn").addEventListener("click", () => setGameNumber(series.gameNumber + 1));
+
+  seriesBlocks = blocks.length;
+}
+
+// All four earlier games of a best of 5 sit on one row (two icon rows), with
+// the fearless icons shrinking to fit the width (see --ficon in style.css).
+// Tell the CSS how much height the bar takes so the grid can fit around it:
+// fearless icons are about 0.85 of a grid icon in wide windows, so each
+// icon row counts as 0.85 of a grid row (a slight overestimate when narrow).
+const GAMES_PER_ROW = 4;
+
+function layoutSeries() {
+  const gamesEl = document.querySelector(".series-games");
+  if (gamesEl) gamesEl.style.gridTemplateColumns = `repeat(${GAMES_PER_ROW}, max-content)`;
+  const blockRows = Math.ceil(seriesBlocks / GAMES_PER_ROW);
+  draftEl.style.setProperty("--series-rows", 2 * 0.85 * blockRows);
+  draftEl.style.setProperty("--series-extra", `${36 + 4 * blockRows}px`);
+}
+window.addEventListener("resize", () => { if (lastState) layoutSeries(); });
+
+// ---- Setup and draft controls ---------------------------------------------
 
 async function init() {
   startBtn.disabled = true;
@@ -36,11 +240,20 @@ async function init() {
 
   const { last_game_date, as_of } = predictor.S;
   dataInfoEl.textContent = `Trained on LCK games up to ${last_game_date} (model built ${as_of}).`;
+  renderSetupSeries();
   startBtn.disabled = false;
 }
 
+function showSetup() {
+  editingLocks = false;
+  draftEl.classList.add("hidden");
+  setupEl.classList.remove("hidden");
+  renderSetupSeries();
+}
+
 startBtn.addEventListener("click", () => {
-  const state = predictor.start(blueTeamSel.value, redTeamSel.value, firstPickSel.value);
+  predictor.start(blueTeamSel.value, redTeamSel.value, firstPickSel.value);
+  const state = predictor.setLocked(lockedChampions());
   setupEl.classList.add("hidden");
   draftEl.classList.remove("hidden");
   render(state);
@@ -50,14 +263,15 @@ document.getElementById("undoBtn").addEventListener("click", () => {
   render(predictor.undo());
 });
 
-document.getElementById("newDraftBtn").addEventListener("click", () => {
-  draftEl.classList.add("hidden");
-  setupEl.classList.remove("hidden");
-});
+document.getElementById("newDraftBtn").addEventListener("click", showSetup);
 
 function pickChampion(champion) {
+  clearSearch();
+  if (editingLocks) {
+    toggleLock(champion);
+    return;
+  }
   try {
-    clearSearch();
     render(predictor.act(champion));
   } catch (e) {
     alert(e.message);
@@ -75,7 +289,7 @@ const normalize = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 function searchMatches() {
   const q = normalize(searchEl.value);
   if (!q) return null;
-  return [...document.querySelectorAll(".champ-btn")].filter(b => normalize(b.title).includes(q));
+  return [...document.querySelectorAll(".champ-btn")].filter(b => normalize(b.dataset.champion).includes(q));
 }
 
 function applySearch() {
@@ -98,16 +312,18 @@ searchEl.addEventListener("keydown", e => {
     clearSearch();
   } else if (e.key === "Enter") {
     const available = (searchMatches() || []).filter(b => !b.disabled);
-    if (available.length === 1) pickChampion(available[0].title);
+    if (available.length === 1) pickChampion(available[0].dataset.champion);
   }
 });
+
+// ---- Rendering --------------------------------------------------------------
 
 function slotHtml(side, type, slotNum, champion, onClock) {
   const isActive = !!onClock && onClock.side === side && onClock.action_type === type && onClock.team_slot === slotNum;
   const cls = `slot ${type}` + (champion ? " filled" : " empty") + (isActive ? " active" : "");
   const label = (type === "ban" ? "B" : "P") + slotNum;
   const inner = champion
-    ? `<img src="icons/${encodeURIComponent(champion)}.png" alt="${champion}" title="${label}: ${champion}"><span class="slot-label">${label}</span>`
+    ? `<img src="${iconUrl(champion)}" alt="${champion}" title="${label}: ${champion}"><span class="slot-label">${label}</span>`
     : `<span class="slot-label">${label}</span>`;
   return `<div class="${cls}">${inner}${isActive ? '<div class="slot-arrow">▼</div>' : ""}</div>`;
 }
@@ -132,7 +348,7 @@ function renderTeam(el, side, state) {
     ? `<ol class="preds">${prediction.top.map((p, i) =>
         `<li class="pred" title="${p.champion}">
            <span class="rank">${i + 1}</span>
-           <img src="icons/${encodeURIComponent(p.champion)}.png" alt="">
+           <img src="${iconUrl(p.champion)}" alt="">
            <span class="pred-name">${p.champion}</span>
            <span class="score">${(p.score * 100).toFixed(1)}%</span>
          </li>`).join("")}</ol>`
@@ -150,25 +366,30 @@ function renderTeam(el, side, state) {
 }
 
 function render(state) {
+  lastState = state;
   renderTeam(document.getElementById("blueTeamBox"), "Blue", state);
   renderTeam(document.getElementById("redTeamBox"), "Red", state);
+  renderSeries(state);
 
   const statusEl = document.getElementById("status");
   if (state.on_the_clock) {
-    const { side, action_type, phase } = state.on_the_clock;
+    const { side, action_type } = state.on_the_clock;
     const team = side === "Blue" ? state.blue_team : state.red_team;
     statusEl.textContent = `${state.next_order}/20 · ${team} to ${action_type}`;
   } else {
     statusEl.textContent = "Draft complete";
   }
+  nextGameBtn.classList.toggle("hidden", !!state.on_the_clock || series.gameNumber >= MAX_GAME);
 
   const usedSet = new Set(state.used_champions);
+  const lockedSet = new Set(state.locked_champions);
   const topSet = new Set([
     ...((state.predictions.Blue && state.predictions.Blue.top) || []).map(p => p.champion),
     ...((state.predictions.Red && state.predictions.Red.top) || []).map(p => p.champion),
   ]);
 
   const gridEl = document.getElementById("grid");
+  gridEl.classList.toggle("editing", editingLocks);
   gridEl.innerHTML = "";
   for (const role of ROLE_ORDER) {
     const champsInRole = state.champion_universe.filter(c => CHAMPION_ROLE[c] === role);
@@ -179,11 +400,16 @@ function render(state) {
     roleGrid.className = "role-grid";
 
     for (const champ of champsInRole) {
+      const used = usedSet.has(champ);
+      const locked = lockedSet.has(champ);
       const btn = document.createElement("button");
-      btn.className = "champ-btn" + (usedSet.has(champ) ? " used" : "") + (topSet.has(champ) && !usedSet.has(champ) ? " candidate-top" : "");
-      btn.title = champ;
-      btn.innerHTML = `<img src="icons/${encodeURIComponent(champ)}.png" alt="${champ}"><span class="name">${champ}</span>`;
-      btn.disabled = usedSet.has(champ) || !state.on_the_clock;
+      btn.className = "champ-btn" + (used ? " used" : "") + (locked ? " locked" : "") +
+        (topSet.has(champ) && !used ? " candidate-top" : "");
+      btn.title = locked ? `${champ} (locked: picked earlier in the series)` : champ;
+      btn.dataset.champion = champ;
+      btn.innerHTML = `<img src="${iconUrl(champ)}" alt="${champ}"><span class="name">${champ}</span>`;
+      // In edit mode, any champion not already in this game can be locked/unlocked.
+      btn.disabled = editingLocks ? used : (used || locked || !state.on_the_clock);
       btn.addEventListener("click", () => pickChampion(champ));
       roleGrid.appendChild(btn);
     }
@@ -198,6 +424,7 @@ function render(state) {
     `<div class="log-entry ${a.action_type} ${a.side}">${a.order}. ${a.side} ${a.action_type}: ${a.champion}${a.position ? " (" + a.position + ")" : ""}</div>`
   ).join("");
 
+  layoutSeries();
   applySearch();
 }
 

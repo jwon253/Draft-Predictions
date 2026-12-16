@@ -72,6 +72,19 @@ You don't need to enter the role of a pick. The tool assumes the champion plays 
 
 Each draft lives in your own browser tab, so any number of people can use the site at once without affecting each other. Refreshing the page clears the draft.
 
+### Fearless draft (series)
+
+In fearless draft, every champion picked in an earlier game of a series can't be picked or banned again by either team for the rest of the series. Bans don't carry over.
+
+- The **Fearless** bar has a game counter (**−** Game N **+**). Game N allows at most (N − 1) × 10 locked champions: 10 for game 2, up to 40 for game 5.
+- When a draft is complete, click **Next game**. That game's 10 picks are saved to the bar, the counter goes up by one, and you go back to setup for the next game. Teams often switch sides, so check the sides before starting. After game 5 there is no next game.
+- Locked champions have a red slash in the grid. They can't be clicked, and they're left out of the predictions.
+- **Joining partway through a series** (e.g. from game 3): set the counter to the current game with **+**, click **Edit**, then click the champions picked in the games you missed. They fill those games 10 at a time (G1, then G2). Once the limit for the current game is reached, no more can be locked. Clicking a locked champion unlocks it, which also fixes mistakes. Click **Done** when finished.
+- The counter can't go below the games already saved or the number of champions already locked; unlock some first.
+- The series is saved in your browser, so refreshing the page keeps it. When a new match starts, click **Clear series** on the setup screen.
+
+The models were trained without knowing which champions were fearless-locked in each historical game, so they don't otherwise account for fearless when they predict. The site simply removes locked champions from the list of possible picks and bans.
+
 ## Project layout
 
 ```

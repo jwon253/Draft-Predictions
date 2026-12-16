@@ -114,6 +114,9 @@
       this.models = models;
       this.S = state;
       this.session = { blue_team: null, red_team: null, first_pick: null, actions: [] };
+      // Fearless draft: champions picked in earlier games of the series.
+      // Nobody can pick or ban them, so they're never predicted either.
+      this.locked = new Set();
 
       // One display role per champion: whichever role it's been played in
       // most in our LCK data (first role wins a tie, like Python's max).
@@ -188,7 +191,7 @@
 
       const scored = [];
       for (const c of S.champion_universe) {
-        if (used.has(c)) continue;
+        if (used.has(c) || this.locked.has(c)) continue;
         const feats = candidateFeatures(S, c, teamname, opponent, ownRoster, oppRoster, ownOpen, oppOpen);
         feats.order = action.order;
         feats.team_slot = action.team_slot;
@@ -206,7 +209,8 @@
         return {
           blue_team: null, red_team: null, first_pick: null,
           actions: [], next_order: null, on_the_clock: null,
-          used_champions: [], champion_universe: S.champion_universe,
+          used_champions: [], locked_champions: [...this.locked].sort(),
+          champion_universe: S.champion_universe,
           predictions: { Blue: null, Red: null },
         };
       }
@@ -225,6 +229,7 @@
         next_order: nDone < 20 ? nDone + 1 : null,
         on_the_clock: onTheClock,
         used_champions: [...new Set(this.session.actions.map(a => a.champion))].sort(),
+        locked_champions: [...this.locked].sort(),
         champion_universe: S.champion_universe,
         predictions: { Blue: this.predictFor("Blue"), Red: this.predictFor("Red") },
       };
@@ -245,6 +250,7 @@
       const { used, filled } = this.draftContext();
       if (!this.S.champion_universe.includes(champion)) throw new Error(`Unknown champion: ${champion}`);
       if (used.has(champion)) throw new Error(`${champion} is already picked or banned`);
+      if (this.locked.has(champion)) throw new Error(`${champion} was picked earlier in the series (fearless)`);
 
       const [order, phase, role, action_type, team_slot] = DRAFT_SCHEDULE[this.session.actions.length];
       const side = this.sideOf(role);
@@ -257,6 +263,14 @@
         action.position = this.inferRole(champion, openRoles);
       }
       this.session.actions.push(action);
+      return this.getState();
+    }
+
+    // Replace the fearless-locked set. Champions already used in the current
+    // game are left out, so a lock can never contradict the draft so far.
+    setLocked(champions) {
+      const used = this.draftContext().used;
+      this.locked = new Set(champions.filter(c => this.S.champion_universe.includes(c) && !used.has(c)));
       return this.getState();
     }
 

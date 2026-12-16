@@ -20,6 +20,10 @@
       </label>
       <button id="startBtn">Start Draft</button>
     </div>
+    <div id="seriesInfo" class="series-info hidden">
+      <span id="seriesInfoText"></span>
+      <button id="clearSeriesBtn" title="Forget the earlier games, e.g. when a new match starts">Clear series</button>
+    </div>
     <p id="dataInfo" class="data-info"></p>
   </div>
 
@@ -28,6 +32,7 @@
       <div id="status" class="status"></div>
       <input id="search" type="search" placeholder="Find champion…" autocomplete="off" spellcheck="false"
              title="Type to filter the grid. Press Enter to choose when one champion is left, or Esc to clear.">
+      <button id="nextGameBtn" class="hidden" title="Save this game's picks to the fearless series and set up the next game">Next game</button>
       <button id="undoBtn">Undo</button>
       <button id="newDraftBtn">New draft</button>
     </div>
@@ -36,6 +41,8 @@
       <section id="blueTeamBox" class="team Blue"></section>
       <section id="redTeamBox" class="team Red"></section>
     </div>
+
+    <div id="series" class="series"></div>
 
     <div id="grid" class="grid"></div>
 
