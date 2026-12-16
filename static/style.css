@@ -145,6 +145,8 @@ button.danger:hover:not(:disabled) { background: #3a1d19; border-color: #e57366;
 .hidden { display: none !important; }
 
 .data-info { font-size: 12px; color: #555; margin: 10px 0 0; }
+.data-info a { color: #a06f00; font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(160, 111, 0, 0.4); }
+.data-info a:hover { color: #7a5400; border-bottom-color: currentColor; }
 
 .series-info {
   display: flex;
@@ -665,3 +667,150 @@ button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 button.danger-solid { background: #c0392b; border-color: #c0392b; color: #fff; }
 button.danger-solid:hover:not(:disabled) { background: #d9493a; border-color: #d9493a; color: #fff; }
+
+/* ---- Setup screen guide: simple diagrams of a pro draft and this tool ---- */
+
+.guide { margin-top: 18px; }
+.guide > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 6px 0;
+  color: #222;
+}
+.guide > summary:hover { color: #000; }
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.guide-card {
+  background: #1a1a1a;
+  color: #ddd;
+  border: 2px solid #222;
+  border-radius: 4px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.guide-wide { grid-column: 1 / -1; }
+.guide-card h3 { margin: 0; font-size: 13px; color: #ffc21a; }
+.guide-note { margin: 0; font-size: 12px; color: #aaa; line-height: 1.4; }
+.guide-note b { color: #eee; }
+
+/* 1: draft order */
+.order { display: flex; flex-direction: column; gap: 4px; }
+.order-row { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.order-phase { width: 90px; font-size: 11px; color: #999; font-weight: 600; }
+.step {
+  width: 28px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 3px;
+}
+.step.pick.Blue { background: #2f6fd0; }
+.step.pick.Red { background: #c9432f; }
+/* bans: dark fill with a side-colored outline and a slash, like a removed champ */
+.step.ban { background: #262626 linear-gradient(to top right, transparent 47%, #3c3c3c 47%, #3c3c3c 53%, transparent 53%); }
+.step.ban.Blue { border: 2px solid #4a90ff; }
+.step.ban.Red { border: 2px solid #ff5a40; }
+.step.mini { width: 14px; height: 12px; margin-right: 2px; vertical-align: middle; }
+.guide-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: #999; align-items: center; }
+
+/* 2: flowchart */
+.flow { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.flow-box {
+  width: 100%;
+  max-width: 260px;
+  padding: 6px 10px;
+  text-align: center;
+  font-size: 12px;
+  background: #262626;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+}
+.flow-box small { color: #999; }
+.flow-box.primary { background: #e0a500; border-color: #e0a500; color: #1a1a1a; font-weight: 700; }
+.flow-box.primary small { color: #3a2c00; }
+.flow-arrow { color: #e0a500; font-size: 14px; line-height: 1; }
+.flow-loop {
+  width: 100%;
+  max-width: 290px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 16px 10px 10px;
+  border: 2px dashed #e0a500;
+  border-radius: 6px;
+  position: relative;
+}
+.flow-loop-label {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1a1a1a;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffc21a;
+  white-space: nowrap;
+}
+
+/* 3: screen map (wireframe) */
+.wire { display: flex; flex-direction: column; gap: 4px; font-size: 10px; }
+.wire-bar { display: flex; gap: 4px; align-items: center; }
+.wire-pill { background: #c9432f; color: #fff; padding: 2px 6px; border-radius: 2px; font-weight: 700; }
+.wire-spacer { flex: 1; }
+.wire-chip { background: #333; padding: 2px 6px; border-radius: 2px; }
+.wire-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.wire-team {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  background: #222;
+  border: 2px solid;
+}
+.wire-team.Blue { border-color: #3b7dd8; }
+.wire-team.Red { border-color: #d8503b; outline: 2px solid #e0a500; outline-offset: 1px; }
+.wire-slots { color: #888; letter-spacing: 3px; font-family: ui-monospace, monospace; }
+.wire-preds { margin-top: 2px; padding: 1px 4px; background: #e4edf8; color: #333; }
+.wire-team.Red .wire-preds { background: #f8e4e1; }
+.wire-fearless { padding: 4px 6px; background: #111; border: 1px solid #333; color: #e57366; font-weight: 600; }
+.wire-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 4px;
+  border: 2px solid #c9432f;
+  background: #111;
+}
+.wire-grid span { background: #2a2a2a; text-align: center; padding: 6px 0; color: #aaa; font-weight: 700; }
+.wire-grid em { grid-column: 1 / -1; text-align: center; color: #888; font-style: normal; }
+
+/* 4: fearless series */
+.fearless-flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fearless-game {
+  flex: 1;
+  min-width: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  background: #262626;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.fearless-game small { color: #e57366; font-size: 11px; }
+.fearless-bar { height: 6px; background: #3a3a3a; border-radius: 3px; overflow: hidden; }
+.fearless-bar i { display: block; height: 100%; background: #e57366; }

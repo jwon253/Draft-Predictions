@@ -25,6 +25,89 @@
       <button id="clearSeriesBtn" class="danger" title="Forget the earlier games, e.g. when a new match starts">Clear series</button>
     </div>
     <p id="dataInfo" class="data-info"></p>
+
+    <!-- Beginner's guide: simple diagrams of a pro draft and of this tool -->
+    <details class="guide" open>
+      <summary>How a pro draft works</summary>
+      <div class="guide-grid">
+
+        <section class="guide-card guide-wide">
+          <h3>1 · The draft order (20 steps)</h3>
+          <p class="guide-note">Teams take turns to <b>ban</b> (remove a champion for both teams) and
+            <b>pick</b> (take a champion). Each team ends with 5 bans and 5 picks.</p>
+          <div class="order">
+            <div class="order-row"><span class="order-phase">Ban phase 1</span>
+              <span class="step ban Blue">1</span><span class="step ban Red">2</span><span class="step ban Blue">3</span><span class="step ban Red">4</span><span class="step ban Blue">5</span><span class="step ban Red">6</span>
+            </div>
+            <div class="order-row"><span class="order-phase">Pick phase 1</span>
+              <span class="step pick Blue">7</span><span class="step pick Red">8</span><span class="step pick Red">9</span><span class="step pick Blue">10</span><span class="step pick Blue">11</span><span class="step pick Red">12</span>
+            </div>
+            <div class="order-row"><span class="order-phase">Ban phase 2</span>
+              <span class="step ban Red">13</span><span class="step ban Blue">14</span><span class="step ban Red">15</span><span class="step ban Blue">16</span>
+            </div>
+            <div class="order-row"><span class="order-phase">Pick phase 2</span>
+              <span class="step pick Red">17</span><span class="step pick Blue">18</span><span class="step pick Blue">19</span><span class="step pick Red">20</span>
+            </div>
+          </div>
+          <div class="guide-legend">
+            <span><span class="step ban Blue mini"></span><span class="step ban Red mini"></span> Ban</span>
+            <span><span class="step pick Blue mini"></span><span class="step pick Red mini"></span> Pick</span>
+            <span>Blue = the first-pick team (swap the colors if Red picks first)</span>
+          </div>
+        </section>
+
+        <section class="guide-card">
+          <h3>2 · Using the predictor</h3>
+          <div class="flow">
+            <div class="flow-box">Choose both teams and who picks first</div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-box primary">Start Draft</div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-loop">
+              <span class="flow-loop-label">↻ repeat for all 20 steps</span>
+              <div class="flow-box">See the top 6 guesses for the team whose turn it is</div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-box">Click the champion they actually chose<br><small>(Undo fixes a mistake)</small></div>
+            </div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-box primary">Next game <small>(in a series)</small></div>
+          </div>
+        </section>
+
+        <section class="guide-card">
+          <h3>3 · The draft screen</h3>
+          <div class="wire">
+            <div class="wire-bar"><span class="wire-pill">Whose turn</span><span class="wire-spacer"></span><span class="wire-chip">Search</span><span class="wire-chip">Undo</span></div>
+            <div class="wire-teams">
+              <div class="wire-team Blue"><b>Blue team</b><span class="wire-slots">B B B B B</span><span class="wire-slots">P P P P P</span><span class="wire-preds">Top 6 guesses</span></div>
+              <div class="wire-team Red"><b>Red team</b><span class="wire-slots">B B B B B</span><span class="wire-slots">P P P P P</span><span class="wire-preds">Top 6 guesses</span></div>
+            </div>
+            <div class="wire-fearless">Fearless: champions used in earlier games</div>
+            <div class="wire-grid"><span>Top</span><span>Jng</span><span>Mid</span><span>Bot</span><span>Sup</span><em>Champion pool: click to pick or ban</em></div>
+          </div>
+          <p class="guide-note">Gold shows the slot being filled. Blue/red outlines in the pool mark each team's guesses.</p>
+        </section>
+
+        <section class="guide-card guide-wide">
+          <h3>4 · Fearless draft (best of 5)</h3>
+          <p class="guide-note">A champion <b>picked</b> in one game can't be used by either team for the rest of the series.
+            Bans don't carry over.</p>
+          <div class="fearless-flow">
+            <div class="fearless-game"><b>Game 1</b><span class="fearless-bar"><i style="width:0%"></i></span><small>0 locked</small></div>
+            <span class="flow-arrow">→</span>
+            <div class="fearless-game"><b>Game 2</b><span class="fearless-bar"><i style="width:25%"></i></span><small>10 locked</small></div>
+            <span class="flow-arrow">→</span>
+            <div class="fearless-game"><b>Game 3</b><span class="fearless-bar"><i style="width:50%"></i></span><small>20 locked</small></div>
+            <span class="flow-arrow">→</span>
+            <div class="fearless-game"><b>Game 4</b><span class="fearless-bar"><i style="width:75%"></i></span><small>30 locked</small></div>
+            <span class="flow-arrow">→</span>
+            <div class="fearless-game"><b>Game 5</b><span class="fearless-bar"><i style="width:100%"></i></span><small>40 locked</small></div>
+          </div>
+          <p class="guide-note">Joined mid-series? Use <b>Edit</b> in the fearless bar to lock the earlier games' picks by hand.</p>
+        </section>
+
+      </div>
+    </details>
   </div>
 
   <div id="draft" class="hidden">

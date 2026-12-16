@@ -425,7 +425,11 @@ async function init() {
   CHAMPION_ROLE = { ...predictor.championRole, ...ROLE_OVERRIDES };
 
   const { last_game_date, as_of } = predictor.S;
-  dataInfoEl.textContent = `Trained on LCK games up to ${last_game_date} (model built ${as_of}).`;
+  // Link the source of the past games (every pick and ban), so people can
+  // look at the drafts the predictions learned from.
+  dataInfoEl.innerHTML = `Trained on LCK games up to ${last_game_date} (model built ${as_of}). ` +
+    `Past pro games, with every pick and ban, come from ` +
+    `<a href="https://oracleselixir.com/tools/downloads" target="_blank" rel="noopener">Oracle's Elixir match data ↗</a>.`;
   renderSetupSeries();
   startBtn.disabled = false;
 }
