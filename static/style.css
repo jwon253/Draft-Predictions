@@ -444,6 +444,7 @@ button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
 .series-title { white-space: nowrap; font-weight: bold; text-transform: uppercase; font-size: 10px; color: #e57366; }
 .series-count { color: #ddd; white-space: nowrap; }
 .series-count.full { color: #e57366; }
+.series-actions { display: flex; gap: 8px; }
 .series-hint { flex: 1; color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .series-hint.notice { color: #f0b429; }
 /* − Game N + as one segmented control */
@@ -480,7 +481,9 @@ button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
 /* while editing, the Edit button becomes a red "Done", matching the frame */
 .series.editing #editLocksBtn { background: #c0392b; border-color: #c0392b; color: #fff; }
 .series-games {
-  --ficon: min(var(--cell), calc((100cqi - 150px) / 20));
+  /* N games per row (4, or 2 on phones): N x (5 icons + 28px) + (N-1) x 12px,
+     plus a little slack -> icon = (100cqi - 40N + 10px) / 5N */
+  --ficon: min(var(--ficon-max, var(--cell)), calc((100cqi - var(--games-per-row, 4) * 40px + 10px) / (var(--games-per-row, 4) * 5)));
   display: grid;
   gap: 4px 12px;
 }
@@ -830,3 +833,69 @@ body.icons-hidden img[src^="icons/"] { filter: blur(var(--icon-blur)) saturate(0
 body.icons-hidden .champ-btn.used img[src^="icons/"] { filter: blur(var(--icon-blur)) grayscale(100%) brightness(0.4); }
 body.icons-hidden .champ-btn.locked img[src^="icons/"] { filter: blur(var(--icon-blur)) grayscale(100%) brightness(0.35); }
 body.icons-hidden .log-entry.ban img[src^="icons/"] { filter: blur(var(--icon-blur)) grayscale(1) brightness(0.7); }
+
+/* ---- Phones (portrait, up to 520px wide) ----
+   Everything is sized to the width and the page scrolls, rather than squeezing
+   the whole draft into the screen height:
+   - champion grid: 12 columns, so each role takes up to 3 rows
+   - team boxes: BANS/PICKS labels beside their slot rows, slots sized to fit
+     the box, predictions as rank + icon + % (no names)
+   - top bar: no search box; the buttons share a full-width row
+   - fearless bar: buttons on their own row, two games per row, bigger icons */
+@media (max-width: 520px) {
+  body { padding: 4px; }
+  #draft {
+    /* 12 columns + 2px gaps, the vertical role label, grid padding/borders */
+    --cell: calc((100vw - 8px - 12px - 18px - 24px) / 12 - 2px);
+    width: 100%;
+    gap: 5px;
+  }
+  .role-grid { grid-template-columns: repeat(12, var(--cell)); }
+  .role-band { gap: 4px; justify-content: flex-start; }
+  .role-label { width: 14px; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 9px; letter-spacing: 0.05em; }
+  .grid { padding: 3px; }
+
+  /* top bar: status on its own row, then the buttons filling the next */
+  #search { display: none; }
+  .status { flex-basis: 100%; min-width: 0; }
+  .turn-pill { min-width: 0; flex: 1; }
+  .topbar > button { flex: 1; padding-left: 4px; padding-right: 4px; }
+  .topbar > button.icon-btn { flex: 0 0 auto; padding-left: 10px; padding-right: 10px; }
+
+  /* team boxes */
+  .teams { gap: 6px; padding: 2px; }
+  .team { padding: 3px 4px 4px; }
+  .team-side { display: none; }               /* the box color already says the side */
+  .team:not(.on-clock) .team-next { display: none; }
+  .team.on-clock .team-header { margin: -3px -4px 0; padding: 2px 4px; }
+  .board {
+    /* slots shrink to fit the box: label 14 + gaps + board padding/border */
+    --slot: min(var(--cell), calc((100cqi - 40px) / 5 - 2px));
+    display: grid;
+    grid-template-columns: 14px auto;
+    align-items: center;
+    gap: 8px 4px;
+    padding: 4px;
+  }
+  .board-heading { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 8px; text-align: center; }
+  .slot { width: var(--slot); height: var(--slot); }
+  .slot .slot-label { font-size: 8px; }
+  .slot.active .slot-label { font-size: 9px; }
+  .slot-arrow { top: -10px; font-size: 10px; }
+
+  .preds { grid-template-rows: repeat(3, 24px); gap: 2px 4px; }
+  .pred { gap: 3px; padding: 0 3px 0 2px; justify-content: space-between; }
+  .pred .pred-name { display: none; }
+  .pred .score { font-size: 10px; }
+
+  /* fearless bar: header wraps, the buttons take their own full row */
+  .series { padding: 4px 5px; }
+  .series-header { flex-wrap: wrap; height: auto; row-gap: 4px; }
+  .series-hint:empty { display: none; }
+  .series-hint { flex-basis: 100%; order: 5; }
+  .series-actions { flex-basis: 100%; order: 6; }
+  .series-actions button { flex: 1; padding: 4px 6px; }
+  .series-games { --ficon-max: 34px; gap: 6px 12px; }
+
+  .log { font-size: 10px; }
+}

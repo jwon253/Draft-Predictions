@@ -231,9 +231,11 @@ function renderSeries(state) {
       </span>
       <span class="series-count ${lockedCount >= limit && limit ? "full" : ""}">${lockedCount}/${limit} locked</span>
       <span class="series-hint ${seriesNotice ? "notice" : ""}" title="${hint}">${hint}</span>
+      <span class="series-actions">
       ${latest ? `<button id="clearLatestBtn" class="small danger" title="Unlock the champions from game ${latest.number}">Clear G${latest.number}</button>` : ""}
       ${latest || series.gameNumber > 1 ? `<button id="clearAllBtn" class="small danger" title="Unlock every champion and go back to game 1">Clear all</button>` : ""}
       <button id="editLocksBtn" class="small">${editingLocks ? "Done" : "Edit"}</button>
+      </span>
     </div>
     ${blocks.length ? `<div class="series-games">${blocks.map(b => b.html).join("")}</div>` : ""}`;
   document.getElementById("editLocksBtn").addEventListener("click", () => {
@@ -280,12 +282,19 @@ function renderSeries(state) {
 // Tell the CSS how much height the bar takes so the grid can fit around it:
 // fearless icons are about 0.85 of a grid icon in wide windows, so each
 // icon row counts as 0.85 of a grid row (a slight overestimate when narrow).
-const GAMES_PER_ROW = 4;
+// On phones (see the mobile section of style.css) two games per row instead,
+// so the icons can be bigger.
+const phoneQuery = window.matchMedia("(max-width: 520px)");
+const gamesPerRow = () => (phoneQuery.matches ? 2 : 4);
 
 function layoutSeries() {
+  const perRow = gamesPerRow();
   const gamesEl = document.querySelector(".series-games");
-  if (gamesEl) gamesEl.style.gridTemplateColumns = `repeat(${GAMES_PER_ROW}, max-content)`;
-  const blockRows = Math.ceil(seriesBlocks / GAMES_PER_ROW);
+  if (gamesEl) {
+    gamesEl.style.gridTemplateColumns = `repeat(${perRow}, max-content)`;
+    gamesEl.style.setProperty("--games-per-row", perRow);
+  }
+  const blockRows = Math.ceil(seriesBlocks / perRow);
   draftEl.style.setProperty("--series-rows", 2 * 0.85 * blockRows);
   draftEl.style.setProperty("--series-extra", `${36 + 4 * blockRows}px`);
 }
@@ -561,7 +570,7 @@ function renderTeam(el, side, state) {
     : `<div class="preds-done">No actions left</div>`;
 
   el.innerHTML = `
-    <div class="team-header"><span class="team-name">${teamBadge(teamName)}<span class="team-name-text">${teamName} (${side})</span></span><span class="team-next">${next}</span></div>
+    <div class="team-header"><span class="team-name">${teamBadge(teamName)}<span class="team-name-text">${teamName}<span class="team-side"> (${side})</span></span></span><span class="team-next">${next}</span></div>
     <div class="team-body">
       <div class="board">
         <div class="board-heading">Bans</div>${group("ban")}
