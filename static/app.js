@@ -158,8 +158,10 @@ function renderSeries(state) {
         `<div class="series-picks ${cls}">${champs.map(icon).join("")}</div>`).join("")}</div>
     </div>`;
 
+  // Each block knows how to remove itself, for "Clear G#" on the latest one.
   const blocks = series.games.map(g => ({
     number: g.number,
+    clear: () => { series.games = series.games.filter(x => x !== g); },
     html: block(`G${g.number}`, `Game ${g.number}: ${g.blue_team} (Blue) vs ${g.red_team} (Red)`,
                 [["Blue", g.picks.Blue], ["Red", g.picks.Red]]),
   }));
@@ -173,11 +175,13 @@ function renderSeries(state) {
     const number = unsaved[k / PER_GAME];
     blocks.push({
       number: number || MAX_GAME,
+      clear: () => { series.manual = series.manual.filter(c => !chunk.includes(c)); },
       html: block(number ? `G${number}` : "+", `${number ? `Game ${number}: ` : ""}locked by hand`,
                   [["", chunk.slice(0, 5)], ["", chunk.slice(5)]].filter(([, champs]) => champs.length)),
     });
   }
   blocks.sort((x, y) => x.number - y.number);
+  const latest = blocks[blocks.length - 1];
 
   const lockedCount = lockedChampions().length;
   const limit = lockLimit();
@@ -200,6 +204,8 @@ function renderSeries(state) {
       </span>
       <span class="series-count ${lockedCount >= limit && limit ? "full" : ""}">${lockedCount}/${limit} locked</span>
       <span class="series-hint ${seriesNotice ? "notice" : ""}" title="${hint}">${hint}</span>
+      ${latest ? `<button id="clearLatestBtn" class="small danger" title="Unlock the champions from game ${latest.number}">Clear G${latest.number}</button>` : ""}
+      ${latest || series.gameNumber > 1 ? `<button id="clearAllBtn" class="small danger" title="Unlock every champion and go back to game 1">Clear all</button>` : ""}
       <button id="editLocksBtn" class="small">${editingLocks ? "Done" : "Edit"}</button>
     </div>
     ${blocks.length ? `<div class="series-games">${blocks.map(b => b.html).join("")}</div>` : ""}`;
@@ -207,6 +213,24 @@ function renderSeries(state) {
     editingLocks = !editingLocks;
     seriesNotice = "";
     render(lastState);
+  });
+  // The game counter stays put, so the cleared game's 10 can be re-locked
+  // by hand; use − afterwards if that game shouldn't count any more.
+  if (latest) document.getElementById("clearLatestBtn").addEventListener("click", () => {
+    if (!confirm(`Clear game ${latest.number}'s fearless locks? Those champions become available again.`)) return;
+    latest.clear();
+    seriesNotice = "";
+    saveSeries();
+    render(predictor.setLocked(lockedChampions()));
+  });
+  // Full reset, same as "Clear series" on the setup screen.
+  const clearAllBtn = document.getElementById("clearAllBtn");
+  if (clearAllBtn) clearAllBtn.addEventListener("click", () => {
+    if (!confirm("Clear all fearless locks and go back to game 1?")) return;
+    series = { gameNumber: 1, games: [], manual: [] };
+    seriesNotice = "";
+    saveSeries();
+    render(predictor.setLocked([]));
   });
   document.getElementById("gameDownBtn").addEventListener("click", () => setGameNumber(series.gameNumber - 1));
   document.getElementById("gameUpBtn").addEventListener("click", () => setGameNumber(series.gameNumber + 1));
@@ -230,6 +254,111 @@ function layoutSeries() {
 }
 window.addEventListener("resize", () => { if (lastState) layoutSeries(); });
 
+// ---- Team pickers -------------------------------------------------------------
+// A native <select> can't show images, so each team <select> gets a custom
+// dropdown on top (the hidden <select> stays the source of truth). Every team
+// shows a badge in its color with its short name; dropping a logo into
+// static/teams/<team name>.webp makes it show that logo instead.
+
+const TEAM_BADGES = {
+  "BNK FEARX": ["BFX", "#f2a900"],
+  "DN SOOPers": ["DNS", "#1f4fa3"],
+  "Dplus Kia": ["DK", "#0fa3a3"],
+  "Gen.G": ["GEN", "#a8862f"],
+  "HANJIN BRION": ["BRO", "#1d6b3a"],
+  "Hanwha Life Esports": ["HLE", "#f37321"],
+  "KT Rolster": ["KT", "#d7141a"],
+  "Kiwoom DRX": ["DRX", "#3d6fd6"],
+  "Nongshim RedForce": ["NS", "#c8102e"],
+  "T1": ["T1", "#e2012d"],
+};
+
+// Teams whose logo file turned out to be missing, so it's only asked for once.
+const missingLogos = new Set();
+function logoFailed(img) {
+  missingLogos.add(img.dataset.team);
+  img.remove();
+}
+
+function teamBadge(team) {
+  const [abbr, color] = TEAM_BADGES[team] ||
+    [team.split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase(), "#666"];
+  const img = missingLogos.has(team) ? "" :
+    `<img src="teams/${encodeURIComponent(team)}.webp" alt="" data-team="${team}"
+      onload="this.parentNode.classList.add('has-logo')" onerror="logoFailed(this)">`;
+  return `<span class="team-logo" style="--team-color:${color}"><span class="team-abbr">${abbr}</span>${img}</span>`;
+}
+
+function makeTeamPicker(sel) {
+  sel.classList.add("native-hidden");
+  sel.tabIndex = -1;
+  const old = sel.parentNode.querySelector(".team-picker");
+  if (old) old.remove();
+
+  const picker = document.createElement("div");
+  picker.className = "team-picker";
+  picker.innerHTML = `
+    <button type="button" class="team-picker-btn" aria-haspopup="listbox" aria-expanded="false"></button>
+    <ul class="team-picker-list hidden" role="listbox" tabindex="-1">${
+      [...sel.options].map((o, i) =>
+        `<li role="option" data-index="${i}">${teamBadge(o.value)}<span class="team-picker-name">${o.textContent}</span></li>`
+      ).join("")}</ul>`;
+  sel.after(picker);
+
+  const btn = picker.querySelector(".team-picker-btn");
+  const list = picker.querySelector(".team-picker-list");
+  const items = [...list.children];
+  let active = sel.selectedIndex;
+
+  const sync = () => {
+    const o = sel.options[sel.selectedIndex];
+    btn.innerHTML = `${teamBadge(o.value)}<span class="team-picker-name">${o.textContent}</span><span class="team-picker-caret">▾</span>`;
+    items.forEach((li, i) => li.setAttribute("aria-selected", i === sel.selectedIndex));
+  };
+  const highlight = i => {
+    active = (i + items.length) % items.length;
+    items.forEach((li, j) => li.classList.toggle("active", j === active));
+    items[active].scrollIntoView({ block: "nearest" });
+  };
+  const open = () => {
+    list.classList.remove("hidden");
+    btn.setAttribute("aria-expanded", "true");
+    highlight(sel.selectedIndex);
+  };
+  const close = () => {
+    list.classList.add("hidden");
+    btn.setAttribute("aria-expanded", "false");
+  };
+  const choose = i => {
+    sel.selectedIndex = i;
+    sel.dispatchEvent(new Event("change"));
+    sync();
+    close();
+    btn.focus();
+  };
+  const isOpen = () => !list.classList.contains("hidden");
+
+  btn.addEventListener("click", () => (isOpen() ? close() : open()));
+  btn.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!isOpen()) open();
+      else highlight(active + (e.key === "ArrowDown" ? 1 : -1));
+    } else if ((e.key === "Enter" || e.key === " ") && isOpen()) {
+      e.preventDefault();
+      choose(active);
+    } else if (e.key === "Escape" || e.key === "Tab") {
+      close();
+    }
+  });
+  items.forEach((li, i) => {
+    li.addEventListener("mousemove", () => { if (i !== active) highlight(i); });
+    li.addEventListener("click", () => choose(i));
+  });
+  document.addEventListener("click", e => { if (!picker.contains(e.target)) close(); });
+  sync();
+}
+
 // ---- Setup and draft controls ---------------------------------------------
 
 async function init() {
@@ -247,6 +376,7 @@ async function init() {
     sel.innerHTML = teams.map(t => `<option value="${t}">${t}</option>`).join("");
   }
   if (teams.length > 1) redTeamSel.selectedIndex = 1;
+  for (const sel of [blueTeamSel, redTeamSel]) makeTeamPicker(sel);
 
   ROLE_ORDER = predictor.roles;
   CHAMPION_ROLE = { ...predictor.championRole, ...ROLE_OVERRIDES };

@@ -25,17 +25,122 @@ h1 { font-size: 18px; margin: 0 0 12px; }
   flex-wrap: wrap;
 }
 
-.setup-row label { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
-
-button {
-  padding: 5px 12px;
-  border: 1px solid #333;
-  background: #cfe0f5;
-  cursor: pointer;
-  font-size: 13px;
+.setup-row label,
+.setup-field { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
+.setup-row select {
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid #bbb;
+  border-radius: 3px;
+  background: #fff;
 }
-button:hover { background: #b8d2ef; }
-button:disabled { opacity: 0.5; cursor: default; }
+.setup-row select:focus { outline: none; border-color: #e0a500; box-shadow: 0 0 0 2px rgba(224, 165, 0, 0.35); }
+
+/* Team pickers: the real <select> stays in the page (hidden) for app.js. */
+select.native-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.team-picker { position: relative; min-width: 230px; }
+.team-picker button.team-picker-btn,
+.team-picker button.team-picker-btn:hover:not(:disabled) {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px 3px 4px;
+  background: #fff;
+  color: #111;
+  border: 1px solid #bbb;
+  border-radius: 3px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+.team-picker button.team-picker-btn:hover:not(:disabled),
+.team-picker button.team-picker-btn[aria-expanded="true"] {
+  border-color: #e0a500;
+  box-shadow: 0 0 0 2px rgba(224, 165, 0, 0.35);
+}
+.team-picker-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-picker-caret { color: #777; font-size: 12px; }
+.team-picker-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #1e1e1e;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.team-picker-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  color: #eee;
+  font-size: 14px;
+  border-left: 3px solid transparent;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.team-picker-list li.active { background: #2e2e2e; color: #fff; }
+.team-picker-list li[aria-selected="true"] { border-left-color: #e0a500; font-weight: 700; }
+
+/* Team badge: short name in the team's color, or its logo once
+   static/teams/<team>.webp exists */
+.team-logo {
+  position: relative;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--team-color, #666);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.team-abbr { color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0.02em; }
+.team-logo img { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: contain; }
+.team-logo.has-logo { background: #f4f4f2; }
+.team-logo.has-logo .team-abbr { visibility: hidden; }
+
+/* Buttons match the dark board and grid: charcoal with a gold edge on hover
+   (gold = "live/active" everywhere else), gold fill for the main action of a
+   screen, and a red tint for anything that clears data. */
+button:not(.champ-btn) {
+  padding: 5px 12px;
+  border: 1px solid #3a3a3a;
+  border-radius: 3px;
+  background: #222;
+  color: #eee;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+button:not(.champ-btn):hover:not(:disabled) { background: #2e2e2e; border-color: #e0a500; color: #fff; }
+button:not(.champ-btn):active:not(:disabled) { transform: translateY(1px); }
+button:focus-visible { outline: 2px solid #e0a500; outline-offset: 1px; }
+button:not(.champ-btn):disabled { opacity: 0.35; cursor: default; }
+
+button.primary { background: #e0a500; border-color: #e0a500; color: #1a1a1a; }
+button.primary:hover:not(:disabled) { background: #ffc21a; border-color: #ffc21a; color: #1a1a1a; }
+
+button.danger:hover:not(:disabled) { background: #3a1d19; border-color: #e57366; color: #ffb4a8; }
 
 .hidden { display: none !important; }
 
@@ -50,7 +155,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   font-size: 12px;
 }
 
-button.small { padding: 1px 8px; font-size: 11px; }
+button.small { padding: 1px 8px; font-size: 11px; line-height: 16px; }
 
 /* ---- Draft screen ------------------------------------------------------ */
 
@@ -103,10 +208,13 @@ button.small { padding: 1px 8px; font-size: 11px; }
 .turn-count { color: #555; font-weight: normal; white-space: nowrap; }
 #search {
   width: 130px;
-  padding: 4px 6px;
+  padding: 4px 8px;
   font-size: 13px;
-  border: 1px solid #333;
+  border: 1px solid #bbb;
+  border-radius: 3px;
+  background: #fff;
 }
+#search:focus { outline: none; border-color: #e0a500; box-shadow: 0 0 0 2px rgba(224, 165, 0, 0.35); }
 
 /* ---- Team boxes ---- */
 
@@ -306,9 +414,39 @@ button.small { padding: 1px 8px; font-size: 11px; }
 .series-count.full { color: #e57366; }
 .series-hint { flex: 1; color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .series-hint.notice { color: #f0b429; }
-.game-stepper { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
-.game-stepper button { padding: 0 6px; line-height: 16px; }
-.series-game-number { color: #fff; font-weight: bold; min-width: 44px; text-align: center; }
+/* − Game N + as one segmented control */
+.game-stepper {
+  display: flex;
+  align-items: stretch;
+  white-space: nowrap;
+  border: 1px solid #3a3a3a;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.game-stepper button {
+  width: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #2a2a2a;
+  font-size: 13px;
+  line-height: 18px;
+}
+.game-stepper button:hover:not(:disabled) { background: #e0a500; color: #1a1a1a; }
+.series-game-number {
+  color: #fff;
+  font-weight: bold;
+  min-width: 56px;
+  padding: 0 6px;
+  text-align: center;
+  line-height: 18px;
+  background: #111;
+  border-left: 1px solid #3a3a3a;
+  border-right: 1px solid #3a3a3a;
+}
+.series-header button.small { background: #2a2a2a; border-color: #444; }
+/* while editing, the Edit button becomes a red "Done", matching the frame */
+.series.editing #editLocksBtn { background: #c0392b; border-color: #c0392b; color: #fff; }
 .series-games {
   --ficon: min(var(--cell), calc((100cqi - 150px) / 20));
   display: grid;
@@ -385,6 +523,7 @@ button.small { padding: 1px 8px; font-size: 11px; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.champ-btn:disabled { opacity: 0.5; cursor: default; }
 .champ-btn.used { cursor: default; }
 .champ-btn.used img { filter: grayscale(100%) brightness(0.4); }
 /* fearless-locked: dark like a used champion, plus a red slash */

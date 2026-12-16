@@ -10,19 +10,19 @@
   <div id="setup" class="panel">
     <h1>LCK Draft Predictor</h1>
     <div class="setup-row">
-      <label>Blue team <select id="blueTeam"></select></label>
-      <label>Red team <select id="redTeam"></select></label>
+      <div class="setup-field"><span>Blue team</span><select id="blueTeam" aria-label="Blue team"></select></div>
+      <div class="setup-field"><span>Red team</span><select id="redTeam" aria-label="Red team"></select></div>
       <label>First pick
         <select id="firstPick">
           <option value="Blue">Blue</option>
           <option value="Red">Red</option>
         </select>
       </label>
-      <button id="startBtn">Start Draft</button>
+      <button id="startBtn" class="primary">Start Draft</button>
     </div>
     <div id="seriesInfo" class="series-info hidden">
       <span id="seriesInfoText"></span>
-      <button id="clearSeriesBtn" title="Forget the earlier games, e.g. when a new match starts">Clear series</button>
+      <button id="clearSeriesBtn" class="danger" title="Forget the earlier games, e.g. when a new match starts">Clear series</button>
     </div>
     <p id="dataInfo" class="data-info"></p>
   </div>
@@ -32,7 +32,7 @@
       <div id="status" class="status"></div>
       <input id="search" type="search" placeholder="Find champion…" autocomplete="off" spellcheck="false"
              title="Type to filter the grid. Press Enter to choose when one champion is left, or Esc to clear.">
-      <button id="nextGameBtn" class="hidden" title="Save this game's picks to the fearless series and set up the next game">Next game</button>
+      <button id="nextGameBtn" class="primary hidden" title="Save this game's picks to the fearless series and set up the next game">Next game</button>
       <button id="undoBtn">Undo</button>
       <button id="newDraftBtn">New draft</button>
     </div>
