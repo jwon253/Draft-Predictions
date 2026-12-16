@@ -814,3 +814,19 @@ button.danger-solid:hover:not(:disabled) { background: #d9493a; border-color: #d
 .fearless-game small { color: #e57366; font-size: 11px; }
 .fearless-bar { height: 6px; background: #3a3a3a; border-radius: 3px; overflow: hidden; }
 .fearless-bar i { display: block; height: 100%; background: #e57366; }
+
+/* ---- Blurred champion icons (eye button in the top bar) ---- */
+
+button.icon-btn { padding: 5px 7px; line-height: 0; }
+button.icon-btn .eye-slash { display: none; }
+button.icon-btn[aria-pressed="true"] { background: #e0a500; border-color: #e0a500; color: #1a1a1a; }
+button.icon-btn[aria-pressed="true"] .eye-slash { display: inline; }
+button.icon-btn[aria-pressed="true"]:hover:not(:disabled) { background: #ffc21a; border-color: #ffc21a; color: #1a1a1a; }
+
+/* Every champion image loads from icons/. clip-path keeps the blur inside
+   each icon's square; the used/locked/ban versions keep their dimming. */
+body.icons-hidden { --icon-blur: 9px; }
+body.icons-hidden img[src^="icons/"] { filter: blur(var(--icon-blur)) saturate(0.7); clip-path: inset(0); }
+body.icons-hidden .champ-btn.used img[src^="icons/"] { filter: blur(var(--icon-blur)) grayscale(100%) brightness(0.4); }
+body.icons-hidden .champ-btn.locked img[src^="icons/"] { filter: blur(var(--icon-blur)) grayscale(100%) brightness(0.35); }
+body.icons-hidden .log-entry.ban img[src^="icons/"] { filter: blur(var(--icon-blur)) grayscale(1) brightness(0.7); }

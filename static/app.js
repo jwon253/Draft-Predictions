@@ -404,6 +404,19 @@ function makeTeamPicker(sel) {
 
 // ---- Setup and draft controls ---------------------------------------------
 
+// Blur every champion icon (for screenshots or demos). Remembered between visits.
+const ICONS_KEY = "lckDraftPredictor.iconsHidden";
+const iconsBtn = document.getElementById("iconsBtn");
+function setIconsHidden(hidden) {
+  document.body.classList.toggle("icons-hidden", hidden);
+  iconsBtn.setAttribute("aria-pressed", hidden);
+  iconsBtn.title = hidden ? "Show champion icons" : "Blur champion icons (e.g. for screenshots)";
+  iconsBtn.setAttribute("aria-label", iconsBtn.title);
+  try { localStorage.setItem(ICONS_KEY, hidden ? "1" : ""); } catch (e) { /* storage blocked */ }
+}
+iconsBtn.addEventListener("click", () => setIconsHidden(!document.body.classList.contains("icons-hidden")));
+try { setIconsHidden(localStorage.getItem(ICONS_KEY) === "1"); } catch (e) { /* storage blocked */ }
+
 async function init() {
   startBtn.disabled = true;
   dataInfoEl.textContent = "Loading model…";
