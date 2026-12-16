@@ -11,7 +11,7 @@ const startBtn = document.getElementById("startBtn");
 // server, so each visitor's draft lives only in their own tab.
 let predictor = null;
 
-const ROLE_LABELS = { top: "Top", jng: "Jungle", mid: "Mid", bot: "Bot", sup: "Support" };
+const ROLE_LABELS = { top: "Top", jng: "Jng", mid: "Mid", bot: "Bot", sup: "Sup" };
 let ROLE_ORDER = [];
 let CHAMPION_ROLE = {};
 
@@ -57,73 +57,107 @@ document.getElementById("newDraftBtn").addEventListener("click", () => {
 
 function pickChampion(champion) {
   try {
+    clearSearch();
     render(predictor.act(champion));
   } catch (e) {
     alert(e.message);
   }
 }
 
-function renderPanel(el, side, teamName, prediction, isOnClock) {
-  el.classList.toggle("on-clock", !!isOnClock);
-  const label = prediction ? `${teamName} — next: ${prediction.action_type} (${prediction.phase})` : `${teamName} — done`;
-  const boxes = (prediction ? prediction.top : []).map((p, i) =>
-    `<div class="pred-box">
-       <span class="rank">${i + 1}.</span>
-       <img class="pred-icon" src="icons/${encodeURIComponent(p.champion)}.png" alt="">
-       <span class="pred-name">${p.champion}</span>
-       <span class="score">${(p.score * 100).toFixed(1)}%</span>
-     </div>`
-  ).join("");
-  el.innerHTML = `<div style="font-size:12px;font-weight:bold;margin-bottom:4px">${label}</div>${boxes}`;
+// ---- Champion search ------------------------------------------------------
+// Icons are too small for name labels when the window is narrow, so typing
+// filters the grid instead. Matching ignores case, spaces and punctuation
+// ("kogmaw" finds Kog'Maw), and Enter picks when exactly one champion is left.
+
+const searchEl = document.getElementById("search");
+const normalize = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function searchMatches() {
+  const q = normalize(searchEl.value);
+  if (!q) return null;
+  return [...document.querySelectorAll(".champ-btn")].filter(b => normalize(b.title).includes(q));
 }
 
-function slotEl(side, type, slotNum, champion, onClock) {
-  const isActive = !!onClock && onClock.side === side && onClock.action_type === type && onClock.team_slot === slotNum;
-  const div = document.createElement("div");
-  div.className = "slot" + (champion ? " filled" : " empty") + (isActive ? " active" : "");
-  const label = (type === "ban" ? "B" : "P") + slotNum;
-  div.innerHTML = champion
-    ? `<img src="icons/${encodeURIComponent(champion)}.png" alt="${champion}"><span class="slot-label">${label}</span>`
-    : `<span class="slot-label">${label}</span>`;
-  if (isActive) {
-    const arrow = document.createElement("div");
-    arrow.className = "slot-arrow";
-    arrow.textContent = "▼";
-    div.appendChild(arrow);
+function applySearch() {
+  const matches = searchMatches();
+  const matchSet = new Set(matches || []);
+  for (const btn of document.querySelectorAll(".champ-btn")) {
+    btn.classList.toggle("dim", matches !== null && !matchSet.has(btn));
+    btn.classList.toggle("match", matches !== null && matchSet.has(btn) && !btn.disabled);
   }
-  return div;
 }
 
-function renderTeamBoard(el, side, state) {
+function clearSearch() {
+  searchEl.value = "";
+  applySearch();
+}
+
+searchEl.addEventListener("input", applySearch);
+searchEl.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    clearSearch();
+  } else if (e.key === "Enter") {
+    const available = (searchMatches() || []).filter(b => !b.disabled);
+    if (available.length === 1) pickChampion(available[0].title);
+  }
+});
+
+function slotHtml(side, type, slotNum, champion, onClock) {
+  const isActive = !!onClock && onClock.side === side && onClock.action_type === type && onClock.team_slot === slotNum;
+  const cls = `slot ${type}` + (champion ? " filled" : " empty") + (isActive ? " active" : "");
+  const label = (type === "ban" ? "B" : "P") + slotNum;
+  const inner = champion
+    ? `<img src="icons/${encodeURIComponent(champion)}.png" alt="${champion}" title="${label}: ${champion}"><span class="slot-label">${label}</span>`
+    : `<span class="slot-label">${label}</span>`;
+  return `<div class="${cls}">${inner}${isActive ? '<div class="slot-arrow">▼</div>' : ""}</div>`;
+}
+
+// One box per team: name and next action, its bans and picks so far, then
+// its top 6 predictions for its own next action.
+function renderTeam(el, side, state) {
+  const teamName = side === "Blue" ? state.blue_team : state.red_team;
+  const prediction = state.predictions[side];
+  el.classList.toggle("on-clock", !!state.on_the_clock && state.on_the_clock.side === side);
+
   const bySlot = { ban: Array(5).fill(null), pick: Array(5).fill(null) };
   for (const a of state.actions) {
     if (a.side === side) bySlot[a.action_type][a.team_slot - 1] = a.champion;
   }
+  const group = type => `<div class="slot-group">${
+    bySlot[type].map((c, i) => slotHtml(side, type, i + 1, c, state.on_the_clock)).join("")
+  }</div>`;
 
-  el.innerHTML = "";
-  for (const type of ["ban", "pick"]) {
-    const heading = document.createElement("div");
-    heading.className = "team-board-heading";
-    heading.textContent = type === "ban" ? "Bans" : "Picks";
-    el.appendChild(heading);
+  const next = prediction ? `next: ${prediction.action_type} (${prediction.phase})` : "done";
+  const preds = prediction
+    ? `<ol class="preds">${prediction.top.map((p, i) =>
+        `<li class="pred" title="${p.champion}">
+           <span class="rank">${i + 1}</span>
+           <img src="icons/${encodeURIComponent(p.champion)}.png" alt="">
+           <span class="pred-name">${p.champion}</span>
+           <span class="score">${(p.score * 100).toFixed(1)}%</span>
+         </li>`).join("")}</ol>`
+    : `<div class="preds-done">No actions left</div>`;
 
-    const row = document.createElement("div");
-    row.className = "slot-group";
-    for (let i = 1; i <= 5; i++) row.appendChild(slotEl(side, type, i, bySlot[type][i - 1], state.on_the_clock));
-    el.appendChild(row);
-  }
+  el.innerHTML = `
+    <div class="team-header"><span class="team-name">${teamName} (${side})</span><span class="team-next">${next}</span></div>
+    <div class="team-body">
+      <div class="board">
+        <div class="board-heading">Bans</div>${group("ban")}
+        <div class="board-heading">Picks</div>${group("pick")}
+      </div>
+      ${preds}
+    </div>`;
 }
 
 function render(state) {
-  const onClockSide = state.on_the_clock && state.on_the_clock.side;
-  renderPanel(document.getElementById("bluePanel"), "Blue", state.blue_team, state.predictions.Blue, onClockSide === "Blue");
-  renderPanel(document.getElementById("redPanel"), "Red", state.red_team, state.predictions.Red, onClockSide === "Red");
+  renderTeam(document.getElementById("blueTeamBox"), "Blue", state);
+  renderTeam(document.getElementById("redTeamBox"), "Red", state);
 
   const statusEl = document.getElementById("status");
   if (state.on_the_clock) {
     const { side, action_type, phase } = state.on_the_clock;
     const team = side === "Blue" ? state.blue_team : state.red_team;
-    statusEl.textContent = `Action ${state.next_order}/20 — ${team} (${side}) to ${action_type} (${phase})`;
+    statusEl.textContent = `${state.next_order}/20 · ${team} to ${action_type}`;
   } else {
     statusEl.textContent = "Draft complete";
   }
@@ -138,13 +172,11 @@ function render(state) {
   gridEl.innerHTML = "";
   for (const role of ROLE_ORDER) {
     const champsInRole = state.champion_universe.filter(c => CHAMPION_ROLE[c] === role);
-    const columns = Math.ceil(champsInRole.length / 2); // forces exactly 2 rows per role band
 
     const band = document.createElement("div");
     band.className = "role-band";
     const roleGrid = document.createElement("div");
     roleGrid.className = "role-grid";
-    roleGrid.style.gridTemplateColumns = `repeat(${columns}, 48px)`;
 
     for (const champ of champsInRole) {
       const btn = document.createElement("button");
@@ -161,13 +193,12 @@ function render(state) {
     gridEl.appendChild(band);
   }
 
-  renderTeamBoard(document.getElementById("blueBoard"), "Blue", state);
-  renderTeamBoard(document.getElementById("redBoard"), "Red", state);
-
   const logEl = document.getElementById("log");
   logEl.innerHTML = state.actions.map(a =>
     `<div class="log-entry ${a.action_type} ${a.side}">${a.order}. ${a.side} ${a.action_type}: ${a.champion}${a.position ? " (" + a.position + ")" : ""}</div>`
   ).join("");
+
+  applySearch();
 }
 
 init();

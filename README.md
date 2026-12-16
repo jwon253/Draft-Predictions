@@ -61,9 +61,12 @@ Champion icons are already committed in `static/icons/`. When a new champion app
 ## Using the UI
 
 1. Choose the blue team, the red team and which side has first pick, then click **Start Draft**.
-2. Click champions in the grid (grouped by role) in the order they're banned or picked. The status bar shows whose turn it is, and that slot is highlighted on the team board.
-3. Each side's panel shows its top six predictions for its own next action. Those champions are also highlighted in the grid.
-4. Use **Undo last action** to fix a misclick, or **New draft** to start over.
+2. Click champions in the grid (grouped by role) in the order they're banned or picked. The team whose turn it is gets a gold outline, and the slot being filled is highlighted.
+3. Each team's box shows its bans and picks so far and its top six predictions for its own next action. Those champions are also outlined in gold in the grid.
+4. To find a champion quickly, type in **Find champion** to filter the grid. Spaces and punctuation are ignored, so `kogmaw` finds Kog'Maw. Press Enter to choose when only one champion is left, or Esc to clear.
+5. Use **Undo** to fix a misclick, or **New draft** to start over.
+
+The layout fits in half a screen and grows with the window. Champion names appear on the icons once the window is big enough to read them; until then, hover over an icon to see its name.
 
 You don't need to enter the role of a pick. The tool assumes the champion plays whichever open role it has been played in most in LCK.
 

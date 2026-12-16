@@ -1,14 +1,22 @@
+/* Laid out to fit half a screen (around 640 x 630 CSS px) and scale up from
+   there. The champion grid always has 17 columns, so each role takes at most
+   two rows. Its icon size (--cell) is the largest that fits both the
+   window's width and its height. The ban/pick slots use the same size, so
+   the height budget counts 12 rows: 10 grid rows plus the board's 2. */
+
+* { box-sizing: border-box; }
+
 body {
   font-family: system-ui, sans-serif;
   margin: 0;
-  padding: 16px;
+  padding: 6px;
   background: #f0f0ec;
   color: #111;
 }
 
 h1 { font-size: 18px; margin: 0 0 12px; }
 
-.panel { max-width: 900px; margin: 0 auto; }
+.panel { max-width: 900px; margin: 0 auto; padding: 10px; }
 
 .setup-row {
   display: flex;
@@ -20,7 +28,7 @@ h1 { font-size: 18px; margin: 0 0 12px; }
 .setup-row label { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
 
 button {
-  padding: 8px 14px;
+  padding: 5px 12px;
   border: 1px solid #333;
   background: #cfe0f5;
   cursor: pointer;
@@ -29,112 +37,78 @@ button {
 button:hover { background: #b8d2ef; }
 button:disabled { opacity: 0.5; cursor: default; }
 
-.hidden { display: none; }
+.hidden { display: none !important; }
 
-.layout {
-  display: grid;
-  grid-template-columns: 220px 1fr 220px;
-  gap: 12px;
-  align-items: start;
-}
+.data-info { font-size: 12px; color: #555; margin: 10px 0 0; }
 
-.side-column { display: flex; flex-direction: column; gap: 10px; }
-.side-panel {
+/* ---- Draft screen ------------------------------------------------------ */
+
+#draft {
+  /* 17 icon columns + 2px gaps, plus the role labels, padding and a
+     scrollbar's width. Height leaves room for the top bar, team boxes and
+     the bans/picks board. */
+  --cell: clamp(24px, min(calc((100vw - 120px) / 17 - 2px), calc((100vh - 272px) / 12 - 2px)), 52px);
+  --grid-width: calc(17 * (var(--cell) + 2px) + 46px);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border: 3px solid transparent;
-  padding: 4px;
-  transition: border-color 0.15s;
+  width: var(--grid-width);
+  max-width: 100%;
+  margin: 0 auto;
 }
-/* same gold accent used for the active draft-board slot elsewhere -- one
-   consistent "this is live right now" color across the whole UI */
-.side-panel.on-clock { border-color: #e0a500; }
+#draft > * { width: 100%; }
 
-.pred-box {
-  border: 1px solid #333;
-  background: #cfe0f5;
-  padding: 6px 10px;
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.status { flex: 1; min-width: 180px; font-size: 13px; font-weight: bold; }
+#search {
+  width: 130px;
+  padding: 4px 6px;
   font-size: 13px;
-  display: flex;
-  align-items: center;
+  border: 1px solid #333;
+}
+
+/* ---- Team boxes ---- */
+
+.teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
-.pred-box .rank { font-weight: bold; }
-.pred-box .pred-icon { width: 28px; height: 28px; object-fit: cover; border: 1px solid #333; }
-.pred-box .pred-name { flex: 1; }
-.pred-box .score { color: #555; font-variant-numeric: tabular-nums; }
 
-.center { display: flex; flex-direction: column; gap: 8px; align-items: center; }
-
-.status { font-size: 14px; font-weight: bold; text-align: center; }
-
-.controls { display: flex; gap: 8px; }
-
-.grid {
+.team {
+  background: #fff;
+  border: 2px solid #ccc;
+  border-top-width: 4px;
+  padding: 4px 6px 6px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  border: 2px solid #222;
-  background: #111;
-  padding: 8px;
-  max-width: 960px;
+  gap: 5px;
+  min-width: 0;
+  container-type: inline-size; /* lets .team-body switch layout on the box's own width */
 }
+.team-body { display: flex; flex-direction: column; gap: 5px; }
+.team.Blue { border-top-color: #3b7dd8; }
+.team.Red { border-top-color: #d8503b; }
+/* same gold as the active slot: one "this is live right now" color */
+.team.on-clock { border-color: #e0a500; box-shadow: 0 0 0 1px #e0a500; }
 
-.role-band {
+.team-header {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid #333;
-  padding-bottom: 6px;
-}
-.role-band:last-child { border-bottom: none; padding-bottom: 0; }
-
-.role-label {
-  width: 56px;
-  flex-shrink: 0;
-  color: #ccc;
-  font-size: 11px;
-  font-weight: bold;
-  text-transform: uppercase;
-  text-align: right;
-}
-
-.role-grid {
-  display: grid;
-  grid-auto-rows: 48px;
-  gap: 3px;
-}
-
-.champ-btn {
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 2px solid #444;
-  background: #eee;
-  cursor: pointer;
-  position: relative;
-}
-.champ-btn img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.champ-btn .name {
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  font-size: 8px;
-  line-height: 1.2;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  padding: 1px 0;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.champ-btn.used {
-  cursor: default;
-}
-.champ-btn.used img { filter: grayscale(100%) brightness(0.4); }
-.champ-btn.candidate-top { border-color: #e0a500; }
+.team-name { font-weight: bold; overflow: hidden; text-overflow: ellipsis; }
+.team-next { color: #555; }
 
-.team-board {
+/* Bans row above picks row, B1-B5 / P1-P5, like a pro broadcast overlay */
+.board {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -142,20 +116,18 @@ button:disabled { opacity: 0.5; cursor: default; }
   border: 2px solid #222;
   background: #1a1a1a;
 }
-
-.team-board-heading {
+.board-heading {
   color: #ccc;
   font-size: 10px;
   font-weight: bold;
   text-transform: uppercase;
 }
-
 .slot-group { display: flex; gap: 2px; }
 
 .slot {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: var(--cell); /* same size as the champion grid icons */
+  height: var(--cell);
   flex-shrink: 0;
 }
 .slot img { width: 100%; height: 100%; display: block; object-fit: cover; border: 2px solid #666; }
@@ -166,10 +138,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   align-items: center;
   justify-content: center;
 }
-.slot .slot-label {
-  font-size: 8px;
-  color: #999;
-}
+.slot .slot-label { font-size: 9px; color: #999; }
 .slot.filled .slot-label {
   position: absolute;
   left: 0; right: 0; bottom: 0;
@@ -190,21 +159,143 @@ button:disabled { opacity: 0.5; cursor: default; }
   line-height: 1;
 }
 
-.log {
-  max-width: 900px;
-  margin: 16px auto 0;
+.preds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(3, 22px);
+  grid-auto-flow: column; /* 1-3 down the left, 4-6 down the right */
+  gap: 2px 6px;
+}
+.pred {
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
+  background: #e4edf8;
+  padding: 0 4px 0 2px;
+  min-width: 0;
+}
+.pred .rank { font-weight: bold; width: 10px; text-align: right; font-size: 11px; }
+.pred img { width: 20px; height: 20px; object-fit: cover; flex-shrink: 0; }
+.pred .pred-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pred .score { color: #555; font-size: 11px; font-variant-numeric: tabular-nums; }
+.preds-done {
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: 12px;
+}
+
+/* When the box has room, put the top 6 in one column beside the board
+   instead of underneath. Red is mirrored so both boards sit at the outer
+   edges, like a broadcast overlay. The board is 5 icons wide and the box is
+   ~8.5 icons wide, so at 410px the list gets ~150px: enough to read. */
+@container (min-width: 410px) {
+  .team-body { flex-direction: row; align-items: stretch; }
+  .team.Red .team-body,
+  .team.Red .team-header { flex-direction: row-reverse; }
+  .board { flex: none; }
+  .preds {
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(6, 1fr);
+    grid-auto-flow: row;
+  }
+  .preds-done { flex: 1; height: auto; }
+}
+
+/* ---- Champion grid ---- */
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 2px solid #222;
+  background: #111;
+  padding: 4px;
+  overflow-x: auto;
+}
+
+.role-band {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid #333;
+  padding-bottom: 3px;
+}
+.role-band:last-child { border-bottom: none; padding-bottom: 0; }
+
+.role-label {
+  width: 30px;
+  flex-shrink: 0;
+  color: #ccc;
+  font-size: 10px;
+  font-weight: bold;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(17, var(--cell));
+  grid-auto-rows: var(--cell);
+  gap: 2px;
+}
+
+.champ-btn {
+  width: var(--cell);
+  height: var(--cell);
+  padding: 0;
+  border: 2px solid #444;
+  background: #333;
+  cursor: pointer;
+  position: relative;
+}
+.champ-btn:hover:not(:disabled) { border-color: #fff; }
+.champ-btn img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.champ-btn .name {
+  display: none; /* only shown once icons are big enough to read it */
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  font-size: 8px;
+  line-height: 1.2;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  padding: 1px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.champ-btn.used { cursor: default; }
+.champ-btn.used img { filter: grayscale(100%) brightness(0.4); }
+.champ-btn.candidate-top { border-color: #e0a500; }
+.champ-btn.dim { opacity: 0.15; }
+.champ-btn.match { border-color: #fff; }
+
+/* matches the --cell formula: icons reach ~44px at about 950 x 740 */
+@media (min-width: 950px) and (min-height: 740px) {
+  .champ-btn .name { display: block; }
+}
+
+/* ---- Action log (below the fold on small windows) ---- */
+
+.log {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 11px;
 }
 .log-entry {
   border: 1px solid #999;
-  padding: 3px 6px;
+  padding: 2px 5px;
   background: #fff;
 }
 .log-entry.ban { background: #f8d0d0; }
 .log-entry.pick.Blue { background: #d0e4f8; }
 .log-entry.pick.Red { background: #f8d8d0; }
-
-.data-info { font-size: 12px; color: #555; margin: 10px 0 0; }
